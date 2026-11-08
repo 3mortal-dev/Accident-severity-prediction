@@ -1,78 +1,80 @@
-"""Create a "decoded" copy of a DfT road-safety table.
+# %% [markdown]
+# # Jana Mahmoud
+# Merging "dft-road-casualty-statistics-vehicle-2025" with Guide table lables.
 
-For every column that has a code list in the data guide, the decoded table keeps
-the original column untouched and adds a `<column>_label` column right after it
-holding the human-readable label. Columns without a code list (ids, ages, ...)
-are left as-is. Missing values are NOT dropped or imputed: codes such as -1 are
-kept as-is and simply get their label ("Data missing or out of range").
-
-Usage:
-    python decode_table.py                       # vehicle table, default paths
-    python decode_table.py --table vehicle \
-        --data data/dft-road-casualty-statistics-vehicle-2025.csv \
-        --guide data/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx \
-        --out data/decoded/vehicle_decoded.csv
-"""
-import argparse
+# %%
 from pathlib import Path
+from urllib.request import urlretrieve
 
 import pandas as pd
 
-DEFAULT_TABLE = "vehicle"
-DEFAULT_DATA = "data/dft-road-casualty-statistics-vehicle-2025.csv"
-DEFAULT_GUIDE = "data/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx"
-DEFAULT_OUT = "data/decoded/vehicle_decoded.csv"
-GUIDE_SHEET = 0  # first sheet = current code list
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RAW_DIR = PROJECT_ROOT / 'data' / 'raw'
+PROCESSED_DIR = PROJECT_ROOT / 'data' / 'processed'
+RAW_DIR.mkdir(parents=True, exist_ok=True)
+PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+VEHICLE_FILE = RAW_DIR / 'dft-road-casualty-statistics-vehicle-2025.csv'
+GUIDE_FILE = RAW_DIR / 'dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
+PROCESSED_FILE = PROCESSED_DIR / 'vehicle_processed.csv'
+
+vehicle_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-vehicle-2025.csv'
+guide_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
+
+for destination, source_url in ((VEHICLE_FILE, vehicle_url), (GUIDE_FILE, guide_url)):
+    if not destination.exists():
+        print(f'Downloading {destination.name}...')
+        urlretrieve(source_url, destination)
+    else:
+        print(f'Using cached raw file: {destination}')
+
+# Load raw tables from disk, downloading them only when absent.
+df = pd.read_csv(VEHICLE_FILE, dtype=str, keep_default_na=False)
+gdf = pd.read_excel(GUIDE_FILE, dtype=str, keep_default_na=False)
+
+# Standardize column names
+df.columns = df.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
+gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
 
 
-def load_lookups(guide_path, table, sheet=GUIDE_SHEET):
-    """Return {column: {code(str): label}} for one table from the guide."""
-    # keep_default_na=False: otherwise pandas turns the label "None" into NaN
-    guide = pd.read_excel(guide_path, sheet_name=sheet, dtype=str, keep_default_na=False)
-    guide = guide[guide["table"] == table]
-    # keep rows that have a code; a few codes have a blank label in the guide itself
-    guide = guide[guide["code/format"].str.strip() != ""]
-    lookups = {}
-    for field, rows in guide.groupby("field name"):
-        lookups[field] = {
-            code.strip(): (label if label.strip() != "" else None)
-            for code, label in zip(rows["code/format"], rows["label"])
-        }
-    return lookups
+# %%
+def add_label_columns(df, gdf, table_name):
 
+    table_guide = gdf[gdf['table'] == table_name]
 
-def decode_table(df, lookups, suffix="_label"):
-    """Add `<col>_label` after each column that has a lookup. Originals untouched."""
-    out = pd.DataFrame(index=df.index)
-    for col in df.columns:
-        out[col] = df[col]
-        if col in lookups:
-            # compare as stripped strings so 1 / "1" / 1.0 style differences don't matter
-            keys = df[col].astype("string").str.strip()
-            keys = keys.str.replace(r"\.0$", "", regex=True)
-            out[col + suffix] = keys.map(lookups[col])
-    return out
+    for field in table_guide['field_name'].unique():
 
+        if field not in df.columns:
+            continue
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--table", default=DEFAULT_TABLE)
-    p.add_argument("--data", default=DEFAULT_DATA)
-    p.add_argument("--guide", default=DEFAULT_GUIDE)
-    p.add_argument("--out", default=DEFAULT_OUT)
-    a = p.parse_args()
+        guide = table_guide[
+            table_guide['field_name'] == field
+        ].copy()
 
-    # read everything as text so nothing is altered (no NaN conversion, no int->float)
-    df = pd.read_csv(a.data, dtype=str, keep_default_na=False)
-    lookups = load_lookups(a.guide, a.table)
-    decoded = decode_table(df, lookups)
+        # Remove empty mappings
+        guide = guide.dropna(subset=['code/format', 'label'])
 
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    decoded.to_csv(a.out, index=False)
-    n_new = decoded.shape[1] - df.shape[1]
-    print(f"Decoded {a.table}: {df.shape[0]:,} rows, {df.shape[1]} -> {decoded.shape[1]} cols (+{n_new} label cols)")
-    print(f"Saved to {a.out}")
+        if guide.empty:
+            continue
 
+        # Build mapping dictionary
+        mapping = dict(zip(
+            guide['code/format'].astype('string').str.strip().str.replace(r'\.0$', '', regex=True),
+            guide['label']
+        ))
 
-if __name__ == "__main__":
-    main()
+        # Normalize codes before mapping so integer and text representations match.
+        keys = df[field].astype('string').str.strip().str.replace(r'\.0$', '', regex=True)
+        df[f'{field}_label'] = keys.map(mapping)
+
+    return df
+
+df = add_label_columns(df, gdf, 'vehicle')
+# df => is the main data set.
+# gdf => is the guide data set.
+# 'vehicle' is the table name.
+
+df.to_csv(PROCESSED_FILE, index=False)
+print(f'Processed table saved to: {PROCESSED_FILE}')
+
+# %%
