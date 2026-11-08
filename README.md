@@ -54,7 +54,3 @@ Raw source files are saved in `data/raw/`, and processed tables are saved in `da
 src/                        Python scripts
 notebooks/                  Jupyter notebooks
 ```
-
-```bash
-deactivate
-```
