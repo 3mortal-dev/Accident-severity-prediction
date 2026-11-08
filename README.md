@@ -41,6 +41,7 @@ python -m pip install -r requirements.txt
 ```bash
 python src/01_data_decoding/decode_casualty.py
 python src/01_data_decoding/decode_collision.py
+python src/01_data_decoding/decode_vehicle.py
 ```
 
 The matching notebooks are in `notebooks/01_data_decoding/`.
@@ -50,17 +51,9 @@ Raw source files are saved in `data/raw/`, and processed tables are saved in `da
 ## Project structure
 
 ```text
-src/01_data_decoding/       Python scripts
-notebooks/01_data_decoding/ Jupyter notebooks
-data/raw/                   Downloaded source files
-data/processed/             Processed tables
+src/                        Python scripts
+notebooks/                  Jupyter notebooks
 ```
-
-## VS Code
-
-Select `.venv/bin/python` (Linux/macOS) or `.venv\Scripts\python.exe` (Windows) as the Python interpreter.
-
-## Deactivate the environment
 
 ```bash
 deactivate
