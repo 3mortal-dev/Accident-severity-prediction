@@ -10,20 +10,38 @@ Original file is located at
 Merging "dft-road-casualty-statistics-casualty-2025" with Guide table lables.
 """
 
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import pandas as pd
 
-casualty_url = 'https://raw.githubusercontent.com/abdelrahman390/DEPI-R5-Databases/main/dft-road-casualty-statistics-collision-2025.csv'
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RAW_DIR = PROJECT_ROOT / 'data' / 'raw'
+PROCESSED_DIR = PROJECT_ROOT / 'data' / 'processed'
+RAW_DIR.mkdir(parents=True, exist_ok=True)
+PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+COLLISION_FILE = RAW_DIR / 'dft-road-casualty-statistics-collision-2025.csv'
+GUIDE_FILE = RAW_DIR / 'dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
+PROCESSED_FILE = PROCESSED_DIR / 'collision_processed.csv'
+
+collision_url = 'https://raw.githubusercontent.com/abdelrahman390/DEPI-R5-Databases/main/dft-road-casualty-statistics-collision-2025.csv'
 guide_url = 'https://raw.githubusercontent.com/abdelrahman390/DEPI-R5-Databases/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
 
-# Load the Titanic training data
-df = pd.read_csv(casualty_url)
-gdf = pd.read_excel(guide_url)
+for destination, source_url in ((COLLISION_FILE, collision_url), (GUIDE_FILE, guide_url)):
+    if not destination.exists():
+        print(f'Downloading {destination.name}...')
+        urlretrieve(source_url, destination)
+    else:
+        print(f'Using cached raw file: {destination}')
+
+# Load raw tables from disk, downloading them only when absent.
+df = pd.read_csv(COLLISION_FILE)
+gdf = pd.read_excel(GUIDE_FILE)
 
 # Standardize column names
 df.columns = df.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
 gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
-
-df.head()
 
 def add_label_columns(df, gdf, table_name):
 
@@ -56,20 +74,9 @@ def add_label_columns(df, gdf, table_name):
     return df
 
 df = add_label_columns(df, gdf, 'collision')
-# df => is your main Data set.
-# gdf => is the guid data set.
-# 'collision' is your table name.
+# df => is the main data set.
+# gdf => is the guide data set.
+# 'collision' is the table name.
 
-df.columns
-
-# Very simple analysis
-# print("Lable columns lenght: " + df.columns)
-Lable_columns_lenght = 0
-for col in df.columns:
-  if(col.split("_")[-1] == "label"):
-    Lable_columns_lenght += 1
-    print(df[col].describe())
-    print(df[col].unique())
-    print("-"*20)
-
-print("Lable_columns_lenght:", Lable_columns_lenght)
+df.to_csv(PROCESSED_FILE, index=False)
+print(f'Processed table saved to: {PROCESSED_FILE}')
