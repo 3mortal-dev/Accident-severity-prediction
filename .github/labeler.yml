@@ -1,0 +1,77 @@
+# .github/labeler.yml
+
+'notebooks':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'notebooks/**/*'
+          - '**/eda/**/*'
+          - '*.ipynb'
+
+'data-pipeline':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'data/**/*'
+          - 'src/data/**/*'
+          - 'dags/**/*'
+          - 'pipelines/**/*'
+
+'models & ml':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'models/**/*'
+          - 'src/models/**/*'
+          - 'saved_models/**/*'
+          - 'checkpoints/**/*'
+
+'reports & figures':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'reports/**/*'
+          - 'figures/**/*'
+          - 'plots/**/*'
+
+'dependencies & env':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'requirements.txt'
+          - 'environment.yml'
+          - 'environment.yaml'
+          - 'Pipfile*'
+          - 'pyproject.toml'
+          - 'Dockerfile'
+
+'data-processing':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/data/**/*'
+          - 'src/features/**/*'
+          - 'src/preprocess*.py'
+          - 'src/clean*.py'
+
+'model-training':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/models/**/*'
+          - 'src/train*.py'
+          - 'src/evaluate*.py'
+          - 'src/inference*.py'
+
+'utility-scripts':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/utils/**/*'
+          - 'src/helpers/**/*'
+          - 'src/config*.py'
+
+'tests':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tests/**/*'
+          - '**/test_*.py'
+
+'documentation':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**/*'
+          - 'README.md'
+          - '**.md'
