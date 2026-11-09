@@ -40,9 +40,31 @@ gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.repl
 # %%
 def add_label_columns(df, gdf, table_name):
 
-    table_guide = gdf[gdf['table'] == table_name]
+    table_guide = gdf[
+        gdf['table'].astype('string').str.strip().eq(table_name)
+    ].copy()
 
-    for field in table_guide['field_name'].unique():
+    table_guide['field_name'] = table_guide['field_name'].astype('string').str.strip()
+    table_guide['code/format'] = (
+        table_guide['code/format']
+        .astype('string')
+        .str.strip()
+        .str.replace(r"^['\"]+|['\"]+$", '', regex=True)
+    )
+    table_guide['label'] = (
+        table_guide['label']
+        .astype('string')
+        .str.strip()
+        .str.replace(r"^['\"]+|['\"]+$", '', regex=True)
+    )
+
+    table_guide = table_guide[
+        table_guide['field_name'].ne('')
+        & table_guide['code/format'].ne('')
+        & table_guide['label'].ne('')
+    ].copy()
+
+    for field in table_guide['field_name'].dropna().unique():
 
         if field not in df.columns:
             continue
@@ -51,19 +73,17 @@ def add_label_columns(df, gdf, table_name):
             table_guide['field_name'] == field
         ].copy()
 
-        # Remove empty mappings
-        guide = guide.dropna(subset=['code/format', 'label'])
-
         if guide.empty:
             continue
 
-        # Build mapping dictionary
         mapping = dict(zip(
             guide['code/format'].astype('string').str.strip().str.replace(r'\.0$', '', regex=True),
-            guide['label']
+            guide['label'].astype('string')
         ))
 
-        # Normalize codes before mapping so integer and text representations match.
+        if not mapping:
+            continue
+
         keys = df[field].astype('string').str.strip().str.replace(r'\.0$', '', regex=True)
         df[f'{field}_label'] = keys.map(mapping)
 
@@ -75,6 +95,8 @@ df = add_label_columns(df, gdf, 'vehicle')
 # 'vehicle' is the table name.
 
 df.to_csv(PROCESSED_FILE, index=False)
+print(f'Number of new columns added: {len(df.columns) - len(pd.read_csv(VEHICLE_FILE).columns)}')
+print(f'Original number of columns: {len(pd.read_csv(VEHICLE_FILE).columns)}')
 print(f'Processed table saved to: {PROCESSED_FILE}')
 
 # %%
