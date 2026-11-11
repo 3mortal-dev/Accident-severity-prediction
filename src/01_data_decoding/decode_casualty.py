@@ -18,8 +18,8 @@ CASUALTY_FILE = RAW_DIR / 'dft-road-casualty-statistics-casualty-2025.csv'
 GUIDE_FILE = RAW_DIR / 'dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
 PROCESSED_FILE = PROCESSED_DIR / 'casualty_processed.csv'
 
-casualty_url = 'https://raw.githubusercontent.com/abdelrahman390/DEPI-R5-Databases/main/dft-road-casualty-statistics-casualty-2025.csv'
-guide_url = 'https://raw.githubusercontent.com/abdelrahman390/DEPI-R5-Databases/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
+casualty_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-casualty-2025.csv'
+guide_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
 
 for destination, source_url in ((CASUALTY_FILE, casualty_url), (GUIDE_FILE, guide_url)):
     if not destination.exists():
