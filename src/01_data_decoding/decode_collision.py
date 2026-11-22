@@ -94,12 +94,14 @@ def add_label_columns(df, gdf, table_name):
 
     return df
 
+print(f'Old shape is: {df.shape}')
 df = add_label_columns(df, gdf, 'collision')
 # df => is the main data set.
 # gdf => is the guide data set.
 # 'collision' is the table name.
 
 df.to_csv(PROCESSED_FILE, index=False)
+print(f'New shape is: {df.shape}')
 print(f'Number of new columns added: {len(df.columns) - len(pd.read_csv(COLLISION_FILE).columns)}')
 print(f'Original number of columns: {len(pd.read_csv(COLLISION_FILE).columns)}')
 print(f'Processed table saved to: {PROCESSED_FILE}')
