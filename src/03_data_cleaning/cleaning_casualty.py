@@ -29,7 +29,7 @@ gdf = pd.read_excel(GUID_File, index_col=0)
 # 
 df['casualty_imd_decile'] = df['casualty_imd_decile'].replace({-1: np.nan})
 df['sex_of_casualty'] = df['sex_of_casualty'].replace({-1: np.nan})
-# df['sex_of_casualty'] = df['sex_of_casualty'].replace({9: np.nan})
+df['sex_of_casualty'] = df['sex_of_casualty'].replace({9: np.nan})
 df['age_band_of_casualty'] = df['age_band_of_casualty'].replace({-1: np.nan})
 df['age_of_casualty'] = df['age_of_casualty'].replace({-1: np.nan})
 df['pedestrian_road_maintenance_worker'] = df['pedestrian_road_maintenance_worker'].replace({-1: np.nan})
