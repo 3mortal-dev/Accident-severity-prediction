@@ -4,11 +4,8 @@
 # %run ../../src/01_data_decoding/decode_casualty.py
 
 from pathlib import Path
-import os
 import pandas as pd
 import numpy as np
-from pandas.io.parquet import to_parquet
-import pyarrow
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PROCESSED_FILE = PROJECT_ROOT / 'data' / 'processed' / 'casualty_processed.csv'
