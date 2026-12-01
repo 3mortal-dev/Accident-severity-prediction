@@ -4,8 +4,18 @@ One row per change. Add rows as you work and never delete them. Print the counts
 
 ## Replacements
 
-| ID      | Table    | Column                                      | Problem                         | Values changed             | % of rows | Decision          | Reason                                                                 | Who  | PR  |
-| ------- | -------- | ------------------------------------------- | ------------------------------- | -------------------------- | --------- | ----------------- | ---------------------------------------------------------------------- | ---- | --- |
+| ID    | Table      | Column      | Problem     | Values changed | % of rows | Decision      | Reason                   | Who  | PR  |
+| ----- | ---------- | ----------- | ----------- | -------------- | --------- | ------------- | ------------------------ | ---- | --- |
+| CA-L-001 | casualty |  casualty_imd_decile | Contains -1 | 14663 | 11.47% | `-1` to `NaN`| Guide: -1 = data missing                         | Abdelrahman Mars     | #10    |
+| CA-L-002 | casualty           | sex_of_casualty                       | Contains -1             | 1320               | 1.03%          | `-1` to `NaN                | Guide: -1 = data missing                                                   | Abdelrahman Mars     | #10    |
+| CA-L-003      | casualty                   | sex_of_casualty                                      | Contains 9                           | 52               | 0.04%          | `9` to `NaN                          | Guide: 9 = unknown (self reported)                          | Abdelrahman Mars     | #10    |
+| CA-L-004      | casualty                   | age_band_of_casualty                                      | Contains -1                           | 13397               | 10.48%          | `-1` to `NaN                          | Guide: -1 = data missing                          | Abdelrahman Mars     | #10    |
+| CA-L-005      | casualty                   | age_of_casualty                                      | Contains -1                           | 2741               | 2.14%          | `-1` to `NaN                           | Guide: -1 = data missing                          | Abdelrahman Mars     | #10    |
+| CA-L-006           | casualty                           | pedestrian_road_maintenance_worker                                                         | Contains -1                                      | 17457                | 13.65%          | `-1` to `NaN                           | Guide: -1 = data missing                          | Abdelrahman Mars                     | #10    |
+| CA-L-007      | casualty                   | pedestrian_road_maintenance_worker                                      |                                                          Contains 2                           | 45               | 0.04%          | `2` to `NaN                           | Guide: 2 = Not Known                          | Abdelrahman Mars     | #10    |
+| CA-L-008      | casualty                   | pedestrian_location                                      |                                                          Contains -1                           | 43               | 0.03%          | `-1` to `NaN                           | Guide: -1 = data missing                          | Abdelrahman Mars     | #10    |
+| CA-L-09      | casualty                   | pedestrian_location                                      | Contains 10                           | 1858               | 1.45%          | `10` to `NaN                           | Guide: 10 = Unknown or other                          | Abdelrahman Mars     | #10    |
+| CA-L-010      | casualty                   | casualty_distance_banding                                      | Contains -1                           | 14663               | 11.47%          | `-1` to `NaN                           | Guide: -1 = data missing                          | Abdelrahman Mars     | #10    |
 | V-L-001 | vehicles | `vehicle_type`                              | Contains -1 and unknown code 99 | 294 (9 + 285)              | 0.16%     | `-1, 99` to `NaN` | Guide: -1 = data missing; 99 = unknown vehicle type                    | Jana |     |
 | V-L-002 | vehicles | `towing_and_articulation`                   | Contains -1 and unknown code 9  | 6,804 (1,865 + 4,939)      | 3.70%     | `-1, 9` to `NaN`  | Guide: -1 = data missing; 9 = unknown (self reported)                  | Jana |     |
 | V-L-003 | vehicles | `vehicle_manoeuvre_historic`                | Contains -1 and unknown code 99 | 163,279 (161,547 + 1,732)  | 88.76%    | `-1, 99` to `NaN` | Guide: -1 = data missing; 99 = unknown (self reported)                 | Jana |     |
@@ -35,6 +45,7 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | V-L-027 | vehicles | `driver_distance_banding`                   | Contains -1                     | 41,539                     | 22.58%    | `-1` to `NaN`     | -1 label is blank; same rows as `driver_imd_decile` -1                 | Jana |     |
 | V-L-028 | vehicles | `age_of_vehicle`                            | All null after L-044            | 0                          | 100%      | No action         | Dropping needs team approval                                           | Jana |     |
 
+_(L-001 is an example. Replace it with your first real entry.)_
 **Decision** is one of: `to NaN`, `keep as category`, `drop duplicate`, `no action`.
 
 ## Row counts per step
@@ -43,7 +54,7 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | --------------------- | -------- | ------------------------ | ---------- | ------- |
 | collisions            | 101525   | same                     | same       | 0       |
 | vehicles              | 183,948  | same                     | same       | 0       |
-| casualties            |          |                          |            |         |
+| casualties            | 127,883  | 127,883                  | same       | 0       |
 | merged modeling table |          |                          |            |         |
 
 ## Date, key, and orphan checks
@@ -58,7 +69,7 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | Codes not in the guide (`-1` aside)         | vehicles              | None          | No action |
 | Codes left without a label                  | vehicles              | None          | No action |
 | Orphan rows                                 | vehicles              | Not checked yet | Run after `collisions_clean.parquet` exists |
-| Orphan rows                                 | casualties            |               |           |
+| Orphan rows                                 | casualties            | 0             |           |
 | Row count after merge equals unique crashes | merged                |               |           |
 >[!note]
 > An Orphan row is a (vehicle/casualty) row with no corresponding collision 
