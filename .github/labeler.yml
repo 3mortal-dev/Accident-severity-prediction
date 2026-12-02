@@ -11,7 +11,7 @@
   - changed-files:
       - any-glob-to-any-file:
           - 'data/**/*'
-          - 'src/data/**/*'
+          - 'src/**/*'
           - 'dags/**/*'
           - 'pipelines/**/*'
 
@@ -43,7 +43,7 @@
 'data-processing':
   - changed-files:
       - any-glob-to-any-file:
-          - 'src/data/**/*'
+          - 'src/**/*'
           - 'src/features/**/*'
           - 'src/preprocess*.py'
           - 'src/clean*.py'

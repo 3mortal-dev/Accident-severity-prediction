@@ -1,19 +1,20 @@
-# Standardizing Casualty table
+# Clean the casualties table (2025)
 
 # %%
-# %run ../../src/01_data_decoding/decode_casualty.py
+# %run ../../src/01_decoding/decode_casualties.py
 
+from importlib.resources import path
 from pathlib import Path
 import pandas as pd
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PROCESSED_FILE = PROJECT_ROOT / 'data' / 'processed' / 'casualty_processed.csv'
-PROCESSED_FILE_OUTPUT = PROJECT_ROOT / 'data' / 'processed' / 'casualty_cleaned.parquet'
-GUID_File = PROJECT_ROOT / 'data' / 'raw' / 'dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
+DECODED_FILE = PROJECT_ROOT / 'data' / 'decoded' / 'casualties_decoded.csv'
+OUT_FILE = PROJECT_ROOT / 'data' / 'processed' / 'casualties_clean.parquet'
+GUIDE_FILE = PROJECT_ROOT / 'data' / 'raw' / 'code_guide_2025.xlsx'
 
-df = pd.read_csv(PROCESSED_FILE, index_col=0)
-gdf = pd.read_excel(GUID_File, index_col=0)
+df = pd.read_csv(DECODED_FILE, index_col=0)
+gdf = pd.read_excel(GUIDE_FILE, index_col=0)
 
 # Sammary
 ### Abdelrahman Elmarsafawy
@@ -45,5 +46,6 @@ df['casualty_type'] = df['casualty_type'].replace({-1: np.nan})
 df['casualty_type'] = df['casualty_type'].replace({99: np.nan})
 
 # from pandas.io.parquet import to_parquet
-df.to_parquet(PROCESSED_FILE_OUTPUT, index=False)
-print(f'Processed table saved to: {PROCESSED_FILE_OUTPUT}')
+OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+df.to_parquet(OUT_FILE, index=False)
+print(f'Clean table saved to: {OUT_FILE}')

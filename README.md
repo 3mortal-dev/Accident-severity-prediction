@@ -39,18 +39,27 @@ python -m pip install -r requirements.txt
 5. Run a script while the environment is active:
 
 ```bash
-python src/01_data_decoding/decode_casualty.py
-python src/01_data_decoding/decode_collision.py
-python src/01_data_decoding/decode_vehicle.py
+python src/01_decoding/decode_casualties.py
+python src/01_decoding/decode_collisions.py
+python src/01_decoding/decode_vehicles.py
 ```
 
-The matching notebooks are in `notebooks/01_data_decoding/`.
+The matching notebooks are in `notebooks/01_decoding/`.
 
-Raw source files are saved in `data/raw/`, and processed tables are saved in `data/processed/`.
+Raw source files are saved in `data/raw/`, decoded tables in `data/decoded/`, and clean tables in `data/processed/`.
 
 ## Project structure
 
 ```text
 src/                        Python scripts
+  01_decoding/              Add label columns from the code guide
+  03_cleaning/              Clean the decoded tables
 notebooks/                  Jupyter notebooks
+  01_decoding/
+  02_exploration/
+  03_cleaning/
+data/
+  raw/                      Original downloaded files
+  decoded/                  Decoded tables (stage 1 output)
+  processed/                Clean tables (final output)
 ```

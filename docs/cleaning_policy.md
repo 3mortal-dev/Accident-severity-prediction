@@ -20,7 +20,7 @@ Things that **might** be wrong (outliers, odd coordinates, inconsistent values) 
 | 6   | **Orphans:** vehicle or casualty rows whose `collision_index` is not in collisions are counted and logged.                                                                                                                                                                                                                                                                         |
 | 7   | **Aggregate, then merge.** Reduce vehicles and casualties to one row per crash (`veh_` and `cas_` prefixes), then left join onto collisions. Row count must equal the number of unique crashes.                                                                                                                                                                                    |
 | 8   | **No statistics in cleaning.** No mean/median imputation, scaling, encoding, or resampling. Those happen after the date split in the modeling phase.                                                                                                                                                                                                                               |
-| 9   | **Everything is a script** in `src/data/`. Every replacement is logged with the number of values changed.                                                                                                                                                                                                                                                                          |
+| 9   | **Everything is a script** in `src/03_cleaning/`. Every replacement is logged with the number of values changed.                                                                                                                                                                                                                                                                     |
 >[!note]
 > An Orphan row is a (vehicle/casualty) row with no corresponding collision 
 > 
@@ -34,7 +34,7 @@ Things that **might** be wrong (outliers, odd coordinates, inconsistent values) 
 ## Conventions
 
 - `snake_case` column names. Code: `<column>`. Label: `<column>_label`. Aggregates: `veh_`, `cas_`.
-- Saved tables are **parquet** in `data/processed/` (not committed to Git).
+- Decoded tables are saved as **CSV** in `data/decoded/<table>_decoded.csv`; clean tables are saved as **parquet** in `data/processed/<table>_clean.parquet` (not committed to Git).
 
 >[!note] CSV Files vs Parquet Files
 >[csv, pickle, parquet](https://youtu.be/u4rsA5ZiTls)

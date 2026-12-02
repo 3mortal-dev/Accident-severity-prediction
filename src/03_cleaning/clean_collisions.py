@@ -10,7 +10,7 @@ Steps (policy: docs/cleaning_policy.md):
   7. save to parquet and reload to verify
 
 Usage (from repo root):
-    python src/03_data_cleaning/clean_collisions.py
+    python src/03_cleaning/clean_collisions.py
 """
 from pathlib import Path
 
@@ -20,12 +20,12 @@ import pandas as pd
 KEY = "collision_index"
 TABLE_NAME_IN_GUIDE = "collision"
 
-RAW_FILE = "data/raw/dft-road-casualty-statistics-collision-2025.csv"
-GUIDE_FILE = "data/raw/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx"
-OUT_FILE = "data/processed/collisions_clean.parquet"  # agree the name with the team
+RAW_FILE = "data/raw/collisions_raw_2025.csv"
+GUIDE_FILE = "data/raw/code_guide_2025.xlsx"
+OUT_FILE = "data/processed/collisions_clean.parquet"
 
 # column -> codes that mean "we don't know the value" (decided per column from the 2025 guide).
-# Taken from notebooks/03_clean/clean_collisions.ipynb. Add a column here, not a new cell.
+# Taken from notebooks/03_cleaning/clean_collisions.ipynb. Add a column here, not a new cell.
 MISSING_CODES = {
     "collision_severity": [-1],
     "enhanced_severity_collision": [-1],

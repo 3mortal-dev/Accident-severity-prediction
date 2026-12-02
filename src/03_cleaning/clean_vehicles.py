@@ -4,7 +4,7 @@ Team scope: replace fake nulls with NaN. Outliers and consistency checks belong 
 Imputation belongs after the train/test split.
 
 Usage (from the repo root):
-    python src/03_data_cleaning/clean_vehicles.py
+    python src/03_cleaning/clean_vehicles.py
 """
 from pathlib import Path
 
@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW_FILE = ROOT / "data/raw/dft-road-casualty-statistics-vehicle-2025.csv"
-GUIDE_FILE = ROOT / "data/raw/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx"
+RAW_FILE = ROOT / "data/raw/vehicles_raw_2025.csv"
+GUIDE_FILE = ROOT / "data/raw/code_guide_2025.xlsx"
 GUIDE_SHEET = "2024_code_list"
 OUT_FILE = ROOT / "data/processed/vehicles_clean.parquet"
 

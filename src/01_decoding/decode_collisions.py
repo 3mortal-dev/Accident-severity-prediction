@@ -1,8 +1,9 @@
-# %% [markdown]
-# # Abdelrahman Elmarsafawy
-# Merging "dft-road-casualty-statistics-casualty-2025" with Guide table lables.
+# -*- coding: utf-8 -*-
+"""Decode the collisions table (2025).
 
-# %%
+Adds <column>_label columns from the code guide.
+"""
+
 from pathlib import Path
 from urllib.request import urlretrieve
 
@@ -10,18 +11,18 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = PROJECT_ROOT / 'data' / 'raw'
-PROCESSED_DIR = PROJECT_ROOT / 'data' / 'processed'
+DECODED_DIR = PROJECT_ROOT / 'data' / 'decoded'
 RAW_DIR.mkdir(parents=True, exist_ok=True)
-PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+DECODED_DIR.mkdir(parents=True, exist_ok=True)
 
-CASUALTY_FILE = RAW_DIR / 'dft-road-casualty-statistics-casualty-2025.csv'
-GUIDE_FILE = RAW_DIR / 'dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
-PROCESSED_FILE = PROCESSED_DIR / 'casualty_processed.csv'
+COLLISIONS_FILE = RAW_DIR / 'collisions_raw_2025.csv'
+GUIDE_FILE = RAW_DIR / 'code_guide_2025.xlsx'
+DECODED_FILE = DECODED_DIR / 'collisions_decoded.csv'
 
-casualty_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-casualty-2025.csv'
+collision_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-collision-2025.csv'
 guide_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
 
-for destination, source_url in ((CASUALTY_FILE, casualty_url), (GUIDE_FILE, guide_url)):
+for destination, source_url in ((COLLISIONS_FILE, collision_url), (GUIDE_FILE, guide_url)):
     if not destination.exists():
         print(f'Downloading {destination.name}...')
         urlretrieve(source_url, destination)
@@ -29,15 +30,13 @@ for destination, source_url in ((CASUALTY_FILE, casualty_url), (GUIDE_FILE, guid
         print(f'Using cached raw file: {destination}')
 
 # Load raw tables from disk, downloading them only when absent.
-df = pd.read_csv(CASUALTY_FILE)
+df = pd.read_csv(COLLISIONS_FILE)
 gdf = pd.read_excel(GUIDE_FILE)
 
 # Standardize column names
 df.columns = df.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
 gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
 
-
-# %%
 def add_label_columns(df, gdf, table_name):
 
     table_guide = gdf[
@@ -89,12 +88,12 @@ def add_label_columns(df, gdf, table_name):
 
     return df
 
-df = add_label_columns(df, gdf, 'casualty')
+df = add_label_columns(df, gdf, 'collision')
 # df => is the main data set.
 # gdf => is the guide data set.
-# 'casualty' is the table name.
+# 'collision' is the table name.
 
-df.to_csv(PROCESSED_FILE, index=False)
-print(f'Number of new columns added: {len(df.columns) - len(pd.read_csv(CASUALTY_FILE).columns)}')
-print(f'Original number of columns: {len(pd.read_csv(CASUALTY_FILE).columns)}')
-print(f'Processed table saved to: {PROCESSED_FILE}')
+df.to_csv(DECODED_FILE, index=False)
+print(f'Number of new columns added: {len(df.columns) - len(pd.read_csv(COLLISIONS_FILE).columns)}')
+print(f'Original number of columns: {len(pd.read_csv(COLLISIONS_FILE).columns)}')
+print(f'Decoded table saved to: {DECODED_FILE}')

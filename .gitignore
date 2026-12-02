@@ -6,6 +6,7 @@ __pycache__/
 mlruns/
 
 data/raw/
+data/decoded/
 data/processed/
 *.db
 *.parquet
