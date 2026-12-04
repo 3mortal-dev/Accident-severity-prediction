@@ -39,9 +39,10 @@ python -m pip install -r requirements.txt
 5. Run a script while the environment is active:
 
 ```bash
-python src/01_decoding/decode_casualties.py
-python src/01_decoding/decode_collisions.py
-python src/01_decoding/decode_vehicles.py
+python src/01_data_preparation/prepare_casualities.py
+python src/01_data_preparation/prepare_collisions.py
+python src/01_data_preparation/prepare_vehicles.py
+python src/01_data_preparation/prepare_guide.py
 ```
 
 The matching notebooks are in `notebooks/01_decoding/`.
