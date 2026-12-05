@@ -1,43 +1,33 @@
-# %% [markdown]
-# # Jana Mahmoud
-# Merging "vehicles_raw_2025.csv" with the code guide labels.
-
-# %%
+# Abdelrahman Elmarsafawy
 from pathlib import Path
-from urllib.request import urlretrieve
-
 import pandas as pd
+import runpy
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROCESSED_DIR = PROJECT_ROOT / 'data' / 'processed'
 RAW_DIR = PROJECT_ROOT / 'data' / 'raw'
 DECODED_DIR = PROJECT_ROOT / 'data' / 'decoded'
-RAW_DIR.mkdir(parents=True, exist_ok=True)
 DECODED_DIR.mkdir(parents=True, exist_ok=True)
 
-VEHICLES_FILE = RAW_DIR / 'vehicles_raw_2025.csv'
+CASUALTIES_CLEANED_FILE = PROCESSED_DIR / 'casualties_clean.parquet'
+
+if not CASUALTIES_CLEANED_FILE.exists():
+    print("Cleaned casualties file not found. Running cleaning script...")
+    runpy.run_path(
+        str(PROJECT_ROOT / "src" / "03_cleaning" / "clean_casualties.py"),
+        run_name="__main__"
+    )
+else:
+    print("Cleaned casualties file already exists. Skipping cleaning.")
+
 GUIDE_FILE = RAW_DIR / 'code_guide_2025.xlsx'
-DECODED_FILE = DECODED_DIR / 'vehicles_decoded.csv'
+DECODED_FILE = DECODED_DIR / 'casualties_decoded.csv'
 
-vehicle_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-vehicle-2025.csv'
-guide_url = 'https://raw.githubusercontent.com/3mortal-dev/Accident-severity-prediction-dataset/main/dft-road-casualty-statistics-road-safety-open-dataset-data-guide-2025.xlsx'
-
-for destination, source_url in ((VEHICLES_FILE, vehicle_url), (GUIDE_FILE, guide_url)):
-    if not destination.exists():
-        print(f'Downloading {destination.name}...')
-        urlretrieve(source_url, destination)
-    else:
-        print(f'Using cached raw file: {destination}')
 
 # Load raw tables from disk, downloading them only when absent.
-df = pd.read_csv(VEHICLES_FILE, dtype=str, keep_default_na=False)
-gdf = pd.read_excel(GUIDE_FILE, dtype=str, keep_default_na=False)
+df = pd.read_parquet(CASUALTIES_CLEANED_FILE)
+gdf = pd.read_excel(GUIDE_FILE)
 
-# Standardize column names
-df.columns = df.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
-gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
-
-
-# %%
 def add_label_columns(df, gdf, table_name):
 
     table_guide = gdf[
@@ -89,14 +79,12 @@ def add_label_columns(df, gdf, table_name):
 
     return df
 
-df = add_label_columns(df, gdf, 'vehicle')
+df = add_label_columns(df, gdf, 'casualty')
 # df => is the main data set.
 # gdf => is the guide data set.
-# 'vehicle' is the table name.
+# 'casualty' is the table name.
 
 df.to_csv(DECODED_FILE, index=False)
-print(f'Number of new columns added: {len(df.columns) - len(pd.read_csv(VEHICLES_FILE).columns)}')
-print(f'Original number of columns: {len(pd.read_csv(VEHICLES_FILE).columns)}')
+print(f'Number of new columns added: {len(df.columns) - len(pd.read_parquet(CASUALTIES_CLEANED_FILE).columns)}')
+print(f'Original number of columns: {len(pd.read_parquet(CASUALTIES_CLEANED_FILE).columns)}')
 print(f'Decoded table saved to: {DECODED_FILE}')
-
-# %%

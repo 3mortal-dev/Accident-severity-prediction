@@ -14,7 +14,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 RAW_FILE = ROOT / "data/raw/vehicles_raw_2025.csv"
 GUIDE_FILE = ROOT / "data/raw/code_guide_2025.xlsx"
-GUIDE_SHEET = "2024_code_list"
+# GUIDE_SHEET = "2024_code_list"
 OUT_FILE = ROOT / "data/processed/vehicles_clean.parquet"
 
 KEY = ["collision_index", "vehicle_reference"]
@@ -56,11 +56,11 @@ def load_raw(path=RAW_FILE) -> pd.DataFrame:
                        low_memory=False)
 
 
-def load_guide(path=GUIDE_FILE, sheet=GUIDE_SHEET) -> pd.DataFrame:
+def load_guide(path=GUIDE_FILE) -> pd.DataFrame:
     """Vehicle rows of the guide. Only empty cells are null: by default pandas
     also turns the guide's label "None" (code 0) into NaN."""
-    guide = pd.read_excel(path, sheet_name=sheet, keep_default_na=False, na_values=[""])
-    guide = guide.rename(columns={"field name": "field", "code/format": "code"})
+    guide = pd.read_excel(path, keep_default_na=False, na_values=[""])
+    guide = guide.rename(columns={"field_name": "field", "code/format": "code"})
     return guide[guide["table"] == "vehicle"]
 
 

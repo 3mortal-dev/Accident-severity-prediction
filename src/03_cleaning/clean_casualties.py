@@ -9,11 +9,11 @@ import pandas as pd
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DECODED_FILE = PROJECT_ROOT / 'data' / 'decoded' / 'casualties_decoded.csv'
+RAW_FILE = PROJECT_ROOT / 'data' / 'raw' / 'casualties_raw_2025.csv'
 OUT_FILE = PROJECT_ROOT / 'data' / 'processed' / 'casualties_clean.parquet'
 GUIDE_FILE = PROJECT_ROOT / 'data' / 'raw' / 'code_guide_2025.xlsx'
 
-df = pd.read_csv(DECODED_FILE, index_col=0)
+df = pd.read_csv(RAW_FILE)
 gdf = pd.read_excel(GUIDE_FILE, index_col=0)
 
 # Sammary
