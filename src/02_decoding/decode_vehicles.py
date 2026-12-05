@@ -13,7 +13,10 @@ VEHICLES_CLEANED_FILE = PROCESSED_DIR / 'vehicles_clean.parquet'
 
 if not VEHICLES_CLEANED_FILE.exists():
     print("Cleaned casualties file not found. Running cleaning script...")
-    runpy.run_path('src/03_cleaning/clean_vehicles.py', run_name='__main__')
+    runpy.run_path(
+        str(PROJECT_ROOT / "src" / "03_cleaning" / "clean_vehicles.py"),
+        run_name="__main__"
+    )
 else:
     print("Cleaned casualties file already exists. Skipping cleaning.")
 
