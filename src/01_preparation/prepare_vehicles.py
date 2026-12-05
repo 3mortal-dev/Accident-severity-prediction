@@ -1,8 +1,3 @@
-# %% [markdown]
-# # Jana Mahmoud
-# Merging "vehicles_raw_2025.csv" with the code guide labels.
-
-# %%
 from pathlib import Path
 from urllib.request import urlretrieve
 
