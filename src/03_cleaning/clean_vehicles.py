@@ -33,7 +33,7 @@ EXTRA_MISSING_CODES = {
     "vehicle_location_restricted_lane": [99],
     "junction_location": [9],
     "skidding_and_overturning": [9, 0],
-    "hit_object_in_carriageway": [99],
+    "hit_object_in_carriageway": [99, 0],
     "vehicle_leaving_carriageway": [9],
     "hit_object_off_carriageway": [99, 0],
     "first_point_of_impact": [9],
