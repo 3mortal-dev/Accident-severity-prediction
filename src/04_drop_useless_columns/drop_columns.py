@@ -59,6 +59,7 @@ DROP = {
         'vehicle_location_restricted_lane_historic',
         'journey_purpose_of_driver_label',
         'journey_purpose_of_driver',
+        'collision_year',
     ],
 }
 
