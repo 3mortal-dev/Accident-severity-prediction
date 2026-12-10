@@ -40,6 +40,8 @@ DROP = {
         'junction_control_label',
         'junction_control',
         'second_road_number_label',
+        'pedestrian_crossing_human_control_historic',
+        'pedestrian_crossing_human_control_historic_label'
     ],
     'vehicles': [
         'age_of_driver_label', 

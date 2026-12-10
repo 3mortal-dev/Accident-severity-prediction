@@ -44,6 +44,7 @@ df['bus_or_coach_passenger'] = df['bus_or_coach_passenger'].replace({-1: np.nan}
 df['bus_or_coach_passenger'] = df['bus_or_coach_passenger'].replace({9: np.nan})
 df['casualty_type'] = df['casualty_type'].replace({-1: np.nan})
 df['casualty_type'] = df['casualty_type'].replace({99: np.nan})
+df['pedestrian_movement'] = df['pedestrian_movement'].replace({9: np.nan})
 
 # from pandas.io.parquet import to_parquet
 OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
