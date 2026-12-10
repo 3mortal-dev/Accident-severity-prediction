@@ -10,10 +10,12 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | CO-L-002 | collisions | `local_authority_district`                         | Contains -1                     | --             | 100%        | `-1` to `NaN`    | Guide: -1 = data missing                | 3mortal |     |
 | CO-L-003 | collisions | `local_authority_district`                         | All null                        | --             | 100%        | No action        | Needs team approval                     | 3mortal |     |
 | CO-L-004 | collisions | `first_road_class`                                 | Contains -1                     | 6              | tiny        | `-1` to `NaN`    | Guide: -1 = data missing                | 3mortal |     |
+| CO-L-004-1 | collisions | `first_road_class`                                 | Contains 6                     | 6              | 36.35%        | `-1` to `NaN`    | Guide: 6 = Unclassified                            | 3mortal |     |
 | CO-L-005 | collisions | `junction_detail_historic`                         | Contains -1                     | --             | >86%        | `-1` to `NaN`    | Guide: -1 = data missing                | 3mortal |     |
 | CO-L-006 | collisions | `junction_detail_historic`                         | 8,7871 null values              | --             | >86%        | No action        | Needs team approval                     | 3mortal |     |
 | CO-L-007 | collisions | `junction_control`                                 | Contains -1                     | 44,487         | 43.8%       | `-1` to `NaN`    | Guide: -1 = data missing                | 3mortal |     |
 | CO-L-008 | collisions | `junction_control`                                 | 44,487 null values              | --             | 43.8%       | No action        | Needs team approval                     | 3mortal |     |
+| CO-L-022 | collisions | `junction_control`                                 | Contains 9              | --             | 3.47%       | `-1` to `NaN`        | Guide: -1 = unknown (self reported)  | Abdelrahman Mars |     |
 | CO-L-009 | collisions | `second_road_class`                                | Contains -1                     | 171            | 0.16%       | `-1` to `NaN`    | Guide: -1 = data missing                | 3mortal |     |
 | CO-L-010 | collisions | `pedestrian_crossing_physical_facilities_historic` | Contains -1                     | 87851 + 367    | 86.89%      | `-1, 9` to `NaN` | Guide: -1 = data missing                | 3mortal |     |
 | CO-L-011 | collisions | `pedestrian_crossing_physical_facilities_historic` | 87851 + 367 null values         | --             | 86.89%      | No action        | Needs team approval                     | 3mortal |     |
@@ -57,7 +59,8 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | V-L-011 | vehicles | `hit_object_in_carriageway`                 | Contains -1 and unknown code 99 | 17,252 (3,113 + 14,139)    | 9.38%     | `-1, 99` to `NaN` | Guide: -1 = data missing; 99 = unknown (self reported)                 | Jana |     |
 | V-L-012 | vehicles | `vehicle_leaving_carriageway`               | Contains -1 and unknown code 9  | 18,924 (5,378 + 13,546)    | 10.29%    | `-1, 9` to `NaN`  | Guide: -1 = data missing; 9 = unknown (self reported)                  | Jana |     |
 | V-L-013 | vehicles | `hit_object_off_carriageway`                | Contains -1 and unknown code 99 | 16,537 (3,067 + 13,470)    | 8.99%     | `-1, 99` to `NaN` | Guide: -1 = data missing; 99 = unknown (self reported)                 | Jana |     |
-| V-L-014 | vehicles | `first_point_of_impact`                     | Contains -1 and unknown code 9  | 10,746 (3,764 + 6,982)     | 5.84%     | `-1, 9` to `NaN`  | Guide: -1 = data missing; 9 = unknown (self reported)                  | Jana |     |
+| V-L-031 | vehicles | `hit_object_off_carriageway`                | Contains 0 | -    | 85.50%     | `-1, 99` to `NaN` | Guide: 0 = none                | Abdelrahman Mars |     |
+| V-L-014 | vehicles | `first_point_of_impact`                     | Contains -1 and unknown code 9  | 10,746 (3,764 + 6,982)     | 5.84%     | `0` to `NaN`  | Guide: 0 = None                  | Abdelrahman Mars |     |
 | V-L-015 | vehicles | `vehicle_left_hand_drive`                   | Contains -1 and unknown code 9  | 18,337 (196 + 18,141)      | 9.97%     | `-1, 9` to `NaN`  | Guide: -1 = data missing; 9 = Unknown                                  | Jana |     |
 | V-L-016 | vehicles | `journey_purpose_of_driver_historic`        | Contains -1 and unknown code 6  | 171,233 (161,056 + 10,177) | 93.09%    | `-1, 6` to `NaN`  | Guide: -1 = data missing; 6 = Not known                                | Jana |     |
 | V-L-017 | vehicles | `journey_purpose_of_driver`                 | Contains -1 and unknown code 6  | 97,013 (4,395 + 92,618)    | 52.74%    | `-1, 6` to `NaN`  | Guide: -1 = data missing; 6 = Not known or not requested (confirm, Q1) | Jana |     |
@@ -72,6 +75,8 @@ One row per change. Add rows as you work and never delete them. Print the counts
 | V-L-026 | vehicles | `lsoa_of_driver`                            | Contains -1                     | 47,012                     | 25.56%    | `-1` to `NaN`     | Guide: -1 = data missing                                               | Jana |     |
 | V-L-027 | vehicles | `driver_distance_banding`                   | Contains -1                     | 41,539                     | 22.58%    | `-1` to `NaN`     | -1 label is blank; same rows as `driver_imd_decile` -1                 | Jana |     |
 | V-L-028 | vehicles | `age_of_vehicle`                            | All null after L-044            | 0                          | 100%      | No action         | Dropping needs team approval                                           | Jana |     |
+| V-L-029 | collisions | `carriageway_hazards`                            | `0` to `NaN`            | 91375                          | 90%      | `0` to `NaN`         | Guide: 0 = NAN                                           | Abdelrahman Mars |     |
+| V-L-030 | collisions | `second_road_number`                            | `-1` to `NaN`            | 25105                          | 24.7279%      | `-1` to `NaN`         | Guide: -1 = data missing                                           | Abdelrahman Mars |     |
 
 _(L-001 is an example. Replace it with your first real entry.)_
 **Decision** is one of: `to NaN`, `keep as category`, `drop duplicate`, `no action`.
@@ -84,7 +89,7 @@ _(L-001 is an example. Replace it with your first real entry.)_
 | vehicles              | 183,948  | same                     | same       | 0       |
 | casualties            | 127,883  | 127,883                  | same       | 0       |
 | merged modeling table |          |                          |            |         |
-
+carriageway_hazards
 ## Date, key, and orphan checks
 
 | Check                                       | Table                 | Result        | Action    |
