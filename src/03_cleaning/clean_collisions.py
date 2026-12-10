@@ -36,7 +36,7 @@ MISSING_CODES = {
     "enhanced_severity_collision": [-1],
     "local_authority_district": [-1],
     "first_road_class": [-1],
-    "second_road_class": [-1],
+    "second_road_class": [-1, 9],
     "junction_detail_historic": [-1],
     "junction_detail": [-1],
     "junction_control": [-1, 9],
