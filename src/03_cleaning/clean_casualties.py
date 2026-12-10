@@ -35,6 +35,8 @@ df['pedestrian_road_maintenance_worker'] = df['pedestrian_road_maintenance_worke
 df['pedestrian_location'] = df['pedestrian_location'].replace({-1: np.nan})
 df['pedestrian_location'] = df['pedestrian_location'].replace({10: np.nan})
 df['casualty_distance_banding'] = df['casualty_distance_banding'].replace({-1: np.nan})
+df['lsoa_of_casualty'] = df['lsoa_of_casualty'].replace({"-1": np.nan})
+
 
 # Abdelrhman7807
 df['enhanced_casualty_severity'] = df['enhanced_casualty_severity'].replace({-1: np.nan})
@@ -44,7 +46,7 @@ df['bus_or_coach_passenger'] = df['bus_or_coach_passenger'].replace({-1: np.nan}
 df['bus_or_coach_passenger'] = df['bus_or_coach_passenger'].replace({9: np.nan})
 df['casualty_type'] = df['casualty_type'].replace({-1: np.nan})
 df['casualty_type'] = df['casualty_type'].replace({99: np.nan})
-df['pedestrian_movement'] = df['pedestrian_movement'].replace({9: np.nan})
+df['pedestrian_movement'] = df['pedestrian_movement'].replace({9: np.nan, -1: np.nan})
 
 # from pandas.io.parquet import to_parquet
 OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
