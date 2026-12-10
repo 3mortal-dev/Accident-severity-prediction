@@ -88,4 +88,3 @@ print(f'Number of new columns added: {len(df.columns) - len(pd.read_parquet(VEHI
 print(f'Original number of columns: {len(pd.read_parquet(VEHICLES_CLEANED_FILE).columns)}')
 print(f'Decoded table saved to: {DECODED_FILE}')
 
-# %%

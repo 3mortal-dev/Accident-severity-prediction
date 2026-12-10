@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Decode the collisions table (2025).
-
-Adds <column>_label columns from the code guide.
-"""
-
 from pathlib import Path
 from urllib.request import urlretrieve
 
