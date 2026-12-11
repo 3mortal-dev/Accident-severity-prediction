@@ -24,4 +24,11 @@ gdf = pd.read_excel(GUIDE_FILE, dtype=str, keep_default_na=False)
 # Standardize column names
 gdf.columns = gdf.columns.str.strip().str.lower().str.replace(' ', '_').str.replace('-', '_')
 
+gdf.loc[
+    (gdf['field_name'] == "casualty_type") &
+    (gdf['code/format'] == "23") &
+    (gdf['note'] == "introduced in 2024 specification"),
+    'code/format'
+] = "33"
+
 gdf.to_excel(GUIDE_FILE, index=False)
