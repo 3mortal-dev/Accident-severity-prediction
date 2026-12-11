@@ -60,8 +60,14 @@ def load_guide(path=GUIDE_FILE) -> pd.DataFrame:
     """Vehicle rows of the guide. Only empty cells are null: by default pandas
     also turns the guide's label "None" (code 0) into NaN."""
     guide = pd.read_excel(path, keep_default_na=False, na_values=[""])
+    guide.columns = (
+        guide.columns.str.strip()
+        .str.lower()
+        .str.replace(" ", "_")
+        .str.replace("-", "_")
+    )
     guide = guide.rename(columns={"field_name": "field", "code/format": "code"})
-    return guide[guide["table"] == "vehicle"]
+    return guide[guide["table"].astype(str).str.strip().str.lower() == "vehicle"]
 
 
 def code_labels(guide: pd.DataFrame) -> dict:
