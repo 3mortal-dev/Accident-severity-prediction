@@ -49,26 +49,72 @@ The matching notebooks are in `notebooks/01_decoding/`.
 
 Raw source files are saved in `data/raw/`, decoded tables in `data/decoded/`, and clean tables in `data/processed/`.
 
+## Documentation
+
+The full documentation suite is in [`docs/`](docs/README.md). Start with the
+[project overview](docs/project_overview.md), then use the map below.
+
+| Document | What it covers |
+|---|---|
+| [Project overview](docs/project_overview.md) | Problem, dataset, target, scope, repository map, phase status |
+| [Data pipeline](docs/data_pipeline.md) | Download → clean → decode → EDA → features → split, with row counts |
+| [EDA summary](docs/eda_summary.md) | Data-quality and missingness findings, task ownership |
+| [Features and leakage](docs/features_and_leakage.md) | Feature list, drop rules, leakage audit, sin/cos experiment |
+| [Modeling](docs/modeling.md) | Split, preprocessors, model families, hyperparameters, artifacts |
+| [Evaluation](docs/evaluation.md) | PR-AUC/ROC-AUC framing, test results, threshold trade-off |
+| [Contributions](docs/contributions.md) | Who did what, with commits, PRs, reviews, and issues |
+| [Reproducibility](docs/reproducibility.md) | Environment, exact run order, regeneration, troubleshooting |
+| [Roadmap](docs/roadmap.md) | Completed phases, open issues, next steps |
+
+Supporting records: [cleaning policy](docs/cleaning_policy.md),
+[cleaning log](docs/cleaning_log.md), [EDA log](docs/EDA_log.md),
+[leakage audit](docs/leakage_audit_and_feature_selection.md), and
+[why accuracy is low](WHY_ACCURACY_IS_LOW.md).
+
+## Contributors
+
+| Contributor | GitHub handles | Main areas |
+|---|---|---|
+| Ammar | `3mortal`, `3mortal-dev` | Repository setup, CI, cleaning infrastructure, feature engineering, split/preprocessing, baseline modelling, documentation |
+| Abdelrahman Walid Elmarsafawy | `abdelrahman390` | Data merging/decoding, casualty cleaning, EDA Task 1, column drops, review/merge |
+| Jana Mahmoud | `Jana-Badr`, `Jana Mahmoud` | Vehicle decoding/cleaning, EDA Task 2 |
+| Abdelrhman | `abdelrhman8707` | Casualty cleaning (second batch), EDA Task 3 |
+| Sara Mahmoud | `sarahmahmoudmohamed485-lab` | EDA Task 4, review |
+
+The evidence-based breakdown — meaningful commits, PRs authored/merged, reviews, issues,
+and the per-task ownership matrix — is in
+[docs/contributions.md](docs/contributions.md). It is derived from Git history, the
+GitHub API, and the team's cleaning/EDA logs, with identity aliases and caveats stated
+explicitly.
+
 ## Project structure
 
 ```text
 src/                        Python scripts
-  01_decoding/              Add label columns from the code guide
-  03_cleaning/              Clean the decoded tables
-  05_feature_selection_engineering/  Model feature engineering
-  06_split_preprocess/      Chronological split + preprocessing pipelines
+  01_data_preparation/      Download raw files + standardise column names
+  02_decoding/              Add <column>_label columns from the code guide
+  03_cleaning/              Replace fake nulls, parse dates, build the target
+  04_eda/                   EDA column-drop helper
+  05_feature_selection_engineering/  Build the modelling table + vehicle aggregates
+  06_split_preprocess/      Chronological split + linear/tree preprocessors
 notebooks/                  Jupyter notebooks
   01_decoding/
   02_exploration/
   03_cleaning/
-  04_eda/
+  04_eda/                   EDA Tasks 1–4 (data quality, time, road/environment, vehicles/people)
+  06_split_preprocess/      Split + preprocessor sanity checks
   07_modeling/              Baseline experiments + final test evaluation
+docs/                       Documentation suite + detailed logs
 models/                     Saved experiment results and the winner pipeline
 data/
   raw/                      Original downloaded files
-  decoded/                  Decoded tables (stage 1 output)
-  processed/                Clean tables (final output)
+  decoded/                  Decoded tables (CSV)
+  processed/                Clean tables (parquet, used by modelling)
 ```
+
+> **Execution order:** the current scripts clean the tables and then decode the cleaned
+> parquet files. The folder numbers describe concerns, not run order. See
+> [docs/data_pipeline.md](docs/data_pipeline.md#execution-order-important).
 
 ## Model results (2025 STATS19)
 

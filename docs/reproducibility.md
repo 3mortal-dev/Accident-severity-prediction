@@ -1,0 +1,245 @@
+# Reproducibility
+
+This document explains how to recreate the environment, the data, and the model results
+from a fresh clone.
+
+## Prerequisites
+
+- Python 3.10 or newer. The project was last run with **Python 3.14.8**.
+- Git.
+- About 1 GB of free disk space for the raw, decoded, and processed tables.
+- A shell (Linux/macOS) or PowerShell (Windows).
+
+## 1. Clone and create the environment
+
+```bash
+git clone https://github.com/3mortal-dev/Accident-severity-prediction.git
+cd Accident-severity-prediction
+
+python3 -m venv .venv
+source .venv/bin/activate        # Linux/macOS
+# .venv\Scripts\activate         # Windows
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+### Known dependency gap
+
+`requirements.txt` does not currently list three packages that the modelling notebook
+imports:
+
+| Package | Version used at the snapshot |
+|---|---|
+| `xgboost` | 3.4.1 |
+| `lightgbm` | 4.7.0 |
+| `imbalanced-learn` | 0.14.2 |
+
+Until they are added to `requirements.txt`, install them explicitly:
+
+```bash
+python -m pip install xgboost lightgbm imbalanced-learn
+```
+
+`pyarrow` is required to read/write parquet and is already listed.
+
+## 2. Download and prepare the raw data
+
+```bash
+python src/01_data_preparation/prepare_collisions.py
+python src/01_data_preparation/prepare_vehicles.py
+python src/01_data_preparation/prepare_casualties.py
+python src/01_data_preparation/prepare_guide.py
+```
+
+This downloads the 2025 STATS19 files from the dataset repository into `data/raw/` and
+standardises the column names. The files are cached: re-running the scripts does not
+download them again.
+
+Expected files:
+
+```text
+data/raw/collisions_raw_2025.csv      101,525 rows
+data/raw/vehicles_raw_2025.csv        183,948 rows
+data/raw/casualties_raw_2025.csv      127,883 rows
+data/raw/code_guide_2025.xlsx
+```
+
+## 3. Clean the tables
+
+```bash
+python src/03_cleaning/clean_collisions.py
+python src/03_cleaning/clean_vehicles.py
+python src/03_cleaning/clean_casualties.py
+```
+
+Expected outputs:
+
+```text
+data/processed/collisions_clean.parquet   101,525 × 75
+data/processed/vehicles_clean.parquet     183,948 × 55
+data/processed/casualties_clean.parquet   127,883 × 23
+```
+
+Each script prints its replacement report and a final shape. The collisions and vehicles
+scripts also verify their outputs by reloading the parquet.
+
+## 4. Decode the tables (optional for modelling)
+
+```bash
+python src/02_decoding/decode_collisions.py
+python src/02_decoding/decode_vehicles.py
+python src/02_decoding/decode_casualties.py
+```
+
+These produce `data/decoded/*_decoded.csv` with readable `<column>_label` columns. They
+read the clean parquet, so run step 3 first (the scripts will run cleaning automatically
+if the parquet is missing).
+
+The modelling path does **not** need the decoded CSVs.
+
+## 5. Run the notebooks
+
+Open Jupyter from the repository root:
+
+```bash
+jupyter lab
+```
+
+Run the notebooks in this order:
+
+| Order | Notebook | What it checks |
+|---|---|---|
+| 1 | `notebooks/02_exploration/explore_collisions.ipynb` | First look at collisions |
+| 2 | `notebooks/02_exploration/explore_vehicles.ipynb` | First look at vehicles |
+| 3 | `notebooks/02_exploration/explore_casualties.ipynb` | First look at casualties |
+| 4 | `notebooks/03_cleaning/clean_collisions.ipynb` | Cleaning walkthrough |
+| 5 | `notebooks/03_cleaning/clean_vehicles.ipynb` | Cleaning walkthrough |
+| 6 | `notebooks/03_cleaning/clean_casualties.ipynb` | Cleaning walkthrough |
+| 7 | `notebooks/04_eda/eda_data_quality.ipynb` | Data-quality EDA (Task 1) |
+| 8 | `notebooks/04_eda/eda_time.ipynb` | Target and time patterns (Task 2) |
+| 9 | `notebooks/04_eda/eda_road_environment.ipynb` | Road and environment (Task 3) |
+| 10 | `notebooks/04_eda/eda_vehicles_people.ipynb` | Vehicles and people (Task 4) |
+| 11 | `notebooks/06_split_preprocess/04_preprocess_check.ipynb` | Split and preprocessor sanity checks |
+| 12 | `notebooks/07_modeling/01_base_line_modeling.ipynb` | Experiments + final test evaluation |
+
+The Task 2–4 notebooks were merged to `main` through PRs #34, #30/#36, and #33. If you
+are on an older feature branch, switch to `main` or fetch those PRs first.
+
+The modelling notebook is the only one that writes `models/`.
+
+## 6. Regenerate the model artifacts
+
+Running `notebooks/07_modeling/01_base_line_modeling.ipynb` end to end writes:
+
+| Artifact | Tracked? | Contents |
+|---|---|---|
+| `models/experiment_results.csv` | No | One row per experiment with validation metrics |
+| `models/test_results.csv` | No | The final test row |
+| `models/best_baseline_pipeline.joblib` | Yes | Dict with `model_name`, `pipeline`, `threshold`, `feature_columns`, `val_metrics`, `test_metrics` |
+
+The CSVs are ignored by `.gitignore` (`*.csv`). The joblib is tracked so the trained
+baseline can be loaded without re-running the notebook.
+
+### Loading the saved pipeline
+
+```python
+import sys
+import joblib
+
+sys.path.append("src/06_split_preprocess")   # the joblib references the preprocess module
+
+artifact = joblib.load("models/best_baseline_pipeline.joblib")
+pipeline = artifact["pipeline"]
+threshold = artifact["threshold"]
+features = artifact["feature_columns"]
+
+probs = pipeline.predict_proba(X[features])[:, 1]
+pred = (probs >= threshold).astype(int)
+```
+
+You must pass a DataFrame with exactly the columns in `artifact["feature_columns"]`, in
+any order (scikit-learn selects by name).
+
+## 7. Verify the result
+
+After a clean run, check:
+
+| Check | Expected |
+|---|---|
+| Collisions rows | 101,525 |
+| Vehicles rows | 183,948 |
+| Casualties rows | 127,883 |
+| Severe share (all collisions) | 26.2% |
+| Train rows | 66,738 |
+| Validation rows | 17,194 |
+| Test rows | 17,593 |
+| Validation PR-AUC (XGBoost) | ≈ 0.4292 |
+| Test PR-AUC (XGBoost) | ≈ 0.4020 |
+| Test ROC-AUC | ≈ 0.6687 |
+
+Small differences in the last decimal place can occur across library versions and
+hardware.
+
+## Troubleshooting
+
+### `ModuleNotFoundError: No module named 'preprocess'`
+
+The saved joblib references the `preprocess` module. Add the preprocessing directory to
+`sys.path` before loading:
+
+```python
+import sys
+sys.path.append("src/06_split_preprocess")
+```
+
+### `ValueError: Unhandled feature columns ...`
+
+A column in `X` is not registered in `preprocess.py`. Add it to `NUMERIC_COLS`,
+`BOOL_COLS`, or `CATEGORICAL_COLS`, or drop it in `feature_engineering_module.ALWAYS_DROP`.
+
+Example: if you enable `hour_sin` and `hour_cos`, register both in `NUMERIC_COLS`.
+
+### `Unable to find a usable engine` when reading parquet
+
+Install `pyarrow`:
+
+```bash
+python -m pip install pyarrow
+```
+
+### The clean tables are stale
+
+The decode scripts skip cleaning when the parquet already exists. If you changed a
+cleaning rule, re-run the cleaning script or delete the parquet:
+
+```bash
+rm data/processed/collisions_clean.parquet
+python src/03_cleaning/clean_collisions.py
+```
+
+### `drop_columns.py` changed my decoded CSVs
+
+`src/04_eda/drop_columns.py` edits the decoded CSVs in place and its backup code is
+commented out. Re-run the matching `decode_*.py` script to regenerate them.
+
+### The notebook is slow
+
+The modelling notebook fits 12 experiments, including SMOTE variants. On a laptop it can
+take several minutes. The tree models use `n_jobs=-1`.
+
+### `models/*.csv` is missing
+
+The CSVs are ignored by Git. Run the modelling notebook to regenerate them. The tracked
+joblib is enough to score data without re-running the experiments.
+
+## What is intentionally not committed
+
+- `data/raw/`, `data/decoded/`, `data/processed/` — large data files.
+- `models/*.csv` — experiment outputs that can be regenerated.
+- `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, `.ipynb.nvim/` — local environment
+  and editor files.
+- `mlruns/`, `*.db`, `*.parquet` — experiment tracking and data artifacts.
+
+The repository is reproducible from the download scripts plus the tracked code and
+notebooks.
