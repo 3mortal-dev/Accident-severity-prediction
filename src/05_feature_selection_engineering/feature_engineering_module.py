@@ -13,18 +13,16 @@ ALWAYS_DROP = {
     "collision_ref_no",
     "collision_year",
 
-    # Target & its relatives
+    # Target & its relatives (all derived from collision severity -> leakage)
     "severe",
     "collision_severity",
-    "enhanced_collision_severity",
     "enhanced_severity_collision",
     "collision_injury_based",
-    "collision_adjusted_serious",
-    "collision_adjusted_slight",
+    "collision_adjusted_severity_serious",
+    "collision_adjusted_severity_slight",
 
     # Post-crash leakage
     "number_of_casualties",
-    "did_police_officer_attend_scene_of_collision",
     "did_police_officer_attend_scene_of_accident",
     
     # Raw datetime strings
@@ -50,9 +48,13 @@ ALWAYS_DROP = {
     "police_force",
 
     # The guide says those are smt special for England and Wales
-    "lsoa_of_collision_location",
     "lsoa_of_accident_location",
 }
+
+
+def unmatched_drop_names(df):
+    """Drop names that do not match any column in df (catches stale/typo names)."""
+    return sorted(ALWAYS_DROP - set(df.columns))
 
 
 def add_collision_features(df):
@@ -116,6 +118,11 @@ def build_modeling_table(collisions, vehicles=None, keep_datetime_for_split=True
 
     label_cols = {c for c in df.columns if c.endswith("_label")}
     drop_cols = (ALWAYS_DROP | label_cols) & set(df.columns)
+
+    # veh_count is an exact copy of number_of_vehicles; keep one of them.
+    if {"number_of_vehicles", "veh_count"} <= set(df.columns):
+        drop_cols.add("veh_count")
+
     if not keep_datetime_for_split and "datetime" in df.columns:
         drop_cols.add("datetime")
 

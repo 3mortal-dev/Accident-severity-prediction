@@ -69,6 +69,16 @@ def _resolve_columns(X):
     num = [c for c in NUMERIC_COLS if c in X.columns]
     bol = [c for c in BOOL_COLS if c in X.columns]
     cat = [c for c in CATEGORICAL_COLS if c in X.columns]
+
+    # Fail loudly instead of silently dropping columns (the old behaviour hid
+    # target-leakage columns such as collision_adjusted_severity_*).
+    known = set(num) | set(bol) | set(cat)
+    unknown = [c for c in X.columns if c not in known]
+    if unknown:
+        raise ValueError(
+            "Unhandled feature columns (add them to NUMERIC_COLS, BOOL_COLS or "
+            f"CATEGORICAL_COLS, or drop them in ALWAYS_DROP): {unknown}"
+        )
     return num, bol, cat
 
 
