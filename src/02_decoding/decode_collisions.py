@@ -78,6 +78,16 @@ def add_label_columns(df, gdf, table_name):
     return df
 
 df = add_label_columns(df, gdf, 'collision')
+
+# The guide leaves code 0 blank for these two fields; 0 means "none", not missing.
+# Avoid the label "None": pandas reads it back from CSV as NaN by default.
+NONE_LABELS = {
+    "carriageway_hazards": "No hazard",
+    "special_conditions_at_site": "No special condition",
+}
+for col, label in NONE_LABELS.items():
+    df.loc[df[col].eq(0) & df[f"{col}_label"].isna(), f"{col}_label"] = label
+
 # df => is the main data set.
 # gdf => is the guide data set.
 # 'collision' is the table name.
