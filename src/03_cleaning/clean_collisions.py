@@ -36,20 +36,24 @@ MISSING_CODES = {
     "enhanced_severity_collision": [-1],
     "local_authority_district": [-1],
     "first_road_class": [-1],
-    "second_road_class": [-1],
+    "second_road_class": [-1, 9],
     "junction_detail_historic": [-1],
-    "junction_detail": [-1],
+    "junction_detail": [-1, 99],
     "junction_control": [-1, 9],
     "pedestrian_crossing_physical_facilities_historic": [-1, 9],
     "pedestrian_crossing": [-1, 99],
     "light_conditions": [-1],
-    "road_surface_conditions": [-1],
-    "special_conditions_at_sitesecond_road_number": [-1, 9],
+    "road_surface_conditions": [-1, 9],
+    "special_conditions_at_site": [-1, 9],
     "carriageway_hazards_historic": [-1, 9],
     "carriageway_hazards": [-1, 99, 0],
     "urban_or_rural_area": [-1, 3],  # 3 = unallocated.
     "trunk_road_flag": [-1],
     "second_road_number": [-1],
+    "pedestrian_crossing_human_control_historic": [-1, 9],
+    "weather_conditions": [9],
+    "road_type": [9],
+    "lsoa_of_accident_location": ["-1"]
 }
 
 
