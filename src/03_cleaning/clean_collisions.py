@@ -46,7 +46,7 @@ MISSING_CODES = {
     "road_surface_conditions": [-1, 9],
     "special_conditions_at_site": [-1, 9],
     "carriageway_hazards_historic": [-1, 9],
-    "carriageway_hazards": [-1, 99, 0],
+    "carriageway_hazards": [-1, 99],
     "urban_or_rural_area": [-1, 3],  # 3 = unallocated.
     "trunk_road_flag": [-1],
     "second_road_number": [-1],
@@ -151,6 +151,14 @@ def clean_collisions(df: pd.DataFrame, guide: pd.DataFrame = None):
 
     if guide is not None:
         df = add_label_columns(df, guide, TABLE_NAME_IN_GUIDE)
+        # The guide leaves code 0 blank for these fields; 0 means "none".
+        # Avoid "None": pandas reads it back from CSV as NaN.
+        none_labels = {
+            "carriageway_hazards": "No hazard",
+            "special_conditions_at_site": "No special condition",
+        }
+        for col, label in none_labels.items():
+            df.loc[df[col].eq(0) & df[f"{col}_label"].isna(), f"{col}_label"] = label
 
     df = parse_datetime(df)
     stats["date_failures"] = int(df["date"].isna().sum())
