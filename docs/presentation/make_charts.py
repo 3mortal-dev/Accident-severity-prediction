@@ -16,7 +16,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from scipy.stats import spearmanr
+from sklearn.cluster import DBSCAN
 from sklearn.metrics import (
+    adjusted_rand_score,
     confusion_matrix,
     precision_recall_curve,
     average_precision_score,
@@ -288,6 +291,179 @@ ax.text(0.15, 0.08, "Every stage is a script in src/ — reproducible from a fre
 fig.savefig(ASSETS / "pipeline.png")
 plt.close(fig)
 
+# ---------------------------------------------------------------- 10. hotspots
+# Mirrors notebooks/04_eda/eda_hotspots.ipynb. The grid, persistence, and DBSCAN
+# numbers are recomputed here from the clean collisions table so the deck cannot
+# drift from the notebook.
+GRID_SIZE = 0.01
+spatial = collisions.dropna(subset=["latitude", "longitude"]).copy()
+spatial["is_severe"] = spatial["severe"].astype(bool)
+spatial["lat_bin"] = (np.floor(spatial["latitude"] / GRID_SIZE) * GRID_SIZE).round(2)
+spatial["lon_bin"] = (np.floor(spatial["longitude"] / GRID_SIZE) * GRID_SIZE).round(2)
+
+cell_table = (
+    spatial.groupby(["lat_bin", "lon_bin"])
+    .agg(total_crashes=("is_severe", "size"), severe_crashes=("is_severe", "sum"))
+    .reset_index()
+)
+cell_table["severe_rate"] = cell_table["severe_crashes"] / cell_table["total_crashes"]
+
+# half-year persistence, cells with at least 10 crashes in each half
+spatial["half"] = np.where(spatial["datetime"].dt.month <= 6, "H1", "H2")
+half = (
+    spatial.groupby(["lat_bin", "lon_bin", "half"])
+    .agg(n=("is_severe", "size"), severe=("is_severe", "sum"))
+    .reset_index()
+    .pivot(index=["lat_bin", "lon_bin"], columns="half", values=["n", "severe"])
+    .dropna()
+)
+half.columns = ["n_H1", "n_H2", "severe_H1", "severe_H2"]
+half = half[(half["n_H1"] >= 10) & (half["n_H2"] >= 10)].copy()
+half["rate_H1"] = half["severe_H1"] / half["n_H1"]
+half["rate_H2"] = half["severe_H2"] / half["n_H2"]
+rho_sev = float(spearmanr(half["severe_H1"], half["severe_H2"]).statistic)
+rho_rate = float(spearmanr(half["rate_H1"], half["rate_H2"]).statistic)
+rho_total = float(spearmanr(half["n_H1"], half["n_H2"]).statistic)
+survivors = half[
+    (half["severe_H1"].rank(pct=True) >= 0.8) & (half["severe_H2"].rank(pct=True) >= 0.8)
+].copy()
+rate_survivors = half[
+    (half["rate_H1"].rank(pct=True) >= 0.8) & (half["rate_H2"].rank(pct=True) >= 0.8)
+]
+
+fig, ax = plt.subplots(figsize=(6.6, 5.0))
+ax.scatter(half["severe_H1"], half["severe_H2"], s=26, color=TEAL, alpha=0.55,
+           edgecolor="white", linewidth=0.4, label="Grid cell")
+ax.scatter(survivors["severe_H1"], survivors["severe_H2"], s=58, color=AMBER,
+           edgecolor="white", linewidth=0.8, zorder=4,
+           label=f"Top 20% in both halves (n={len(survivors)})")
+lim = max(half[["severe_H1", "severe_H2"]].max()) + 2
+ax.plot([0, lim], [0, lim], color=GRAY, linestyle="--", linewidth=1.1)
+ax.set_xlim(0, lim)
+ax.set_ylim(0, lim)
+ax.set_xlabel("Severe crashes Jan–Jun")
+ax.set_ylabel("Severe crashes Jul–Dec")
+ax.legend(loc="upper left", frameon=False, fontsize=10)
+style(ax, "More severe crashes in H1 → more in H2")
+ax.text(0.62, 0.05, f"320 cells with ≥10 crashes per half\nSpearman ρ = +{rho_sev:.3f}",
+        transform=ax.transAxes, fontsize=10.5, color=GRAY, va="bottom")
+fig.savefig(ASSETS / "hotspot_persistence.png")
+plt.close(fig)
+
+# named hotspots: cell groups taken from the notebook's plain-language findings
+NAMED = {
+    "Central Westminster": [(51.51, -0.15), (51.50, -0.13), (51.50, -0.15),
+                            (51.49, -0.15), (51.51, -0.14), (51.51, -0.12),
+                            (51.50, -0.16)],
+    "Hackney": [(51.52, -0.09), (51.52, -0.08), (51.57, -0.08)],
+    "Southwark": [(51.49, -0.09), (51.50, -0.09), (51.47, -0.07)],
+    "City of London": [(51.51, -0.11), (51.51, -0.09)],
+    "Kensington & Chelsea": [(51.50, -0.22), (51.48, -0.19)],
+    "Wandsworth": [(51.46, -0.22), (51.46, -0.17)],
+    "Haringey": [(51.59, -0.11), (51.58, -0.08)],
+    "Hammersmith & Fulham": [(51.49, -0.23)],
+    "Liverpool": [(53.40, -2.99)],
+}
+cell_idx = cell_table.set_index(["lat_bin", "lon_bin"])
+named_rows = []
+for name, cells in NAMED.items():
+    sub = cell_idx.reindex(cells).dropna()
+    named_rows.append({
+        "name": name,
+        "severe": int(sub["severe_crashes"].sum()),
+        "total": int(sub["total_crashes"].sum()),
+        "rate": float(sub["severe_crashes"].sum() / sub["total_crashes"].sum()),
+    })
+named = pd.DataFrame(named_rows).sort_values("severe")
+
+fig, ax = plt.subplots(figsize=(7.4, 5.0))
+colours = [AMBER if r > base_rate else TEAL for r in named["rate"]]
+bars = ax.barh(named["name"], named["severe"], color=colours, height=0.66)
+for b, (_, r) in zip(bars, named.iterrows()):
+    ax.text(b.get_width() + 2.5, b.get_y() + b.get_height() / 2,
+            f"{r['severe']}  ·  {r['rate']:.1%}", va="center", fontsize=10.5, color=NAVY)
+ax.set_xlim(0, named["severe"].max() * 1.42)
+ax.set_xlabel("Severe crashes, 2025")
+style(ax, "Nine named hotspots survive the persistence check")
+ax.text(0.02, -0.20, "Amber = severe rate above the national 26.2%. "
+                     "Counts are driven by exposure.", transform=ax.transAxes,
+        fontsize=9.2, color=GRAY)
+fig.savefig(ASSETS / "hotspot_named.png")
+plt.close(fig)
+
+# exposure-adjusted rates: DfT 2025 local-authority traffic
+TRAFFIC_CACHE = ROOT / "data/raw/external/la_traffic_all_years.csv"
+if not TRAFFIC_CACHE.exists():
+    TRAFFIC_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from urllib.request import urlretrieve
+        urlretrieve(
+            "https://storage.googleapis.com/dft-statistics/road-traffic/"
+            "downloads/data-gov-uk/local_authority_traffic.csv",
+            TRAFFIC_CACHE,
+        )
+    except Exception as exc:  # pragma: no cover - offline fallback
+        print("WARNING: traffic download failed:", exc)
+
+exposure_top = []
+gb_spb = float("nan")
+if TRAFFIC_CACHE.exists():
+    traffic = pd.read_csv(TRAFFIC_CACHE)
+    traffic = traffic[traffic["year"] == 2025]
+    traffic = traffic.rename(columns={
+        "local_authority_code": "hw",
+        "local_authority_name": "dft_name",
+        "all_motor_vehicles": "veh_km",
+    })[["hw", "dft_name", "veh_km"]]
+    spatial["hw"] = spatial["local_authority_highway"].astype(str)
+    by_hw = (
+        spatial.groupby("hw")
+        .agg(crashes=("is_severe", "size"), severe=("is_severe", "sum"))
+        .reset_index()
+        .merge(traffic, on="hw", how="left")
+    )
+    by_hw["bvkm"] = by_hw["veh_km"] / 1e9
+    by_hw = by_hw[(by_hw["severe"] > 0) & (by_hw["bvkm"] > 0)].copy()
+    by_hw["severe_per_bvkm"] = by_hw["severe"] / by_hw["bvkm"]
+    gb_spb = float(by_hw["severe"].sum() / by_hw["bvkm"].sum())
+    exposure_top = by_hw.nlargest(10, "severe_per_bvkm")[
+        ["dft_name", "severe", "bvkm", "severe_per_bvkm"]
+    ].to_dict("records")
+
+    plot_df = pd.DataFrame(exposure_top).sort_values("severe_per_bvkm")
+    fig, ax = plt.subplots(figsize=(7.4, 5.0))
+    bars = ax.barh(plot_df["dft_name"], plot_df["severe_per_bvkm"], color=NAVY, height=0.66)
+    for b, v in zip(bars, plot_df["severe_per_bvkm"]):
+        ax.text(b.get_width() + 12, b.get_y() + b.get_height() / 2, f"{v:.0f}",
+                va="center", fontsize=10.5, color=NAVY)
+    ax.axvline(gb_spb, color=RED, linestyle="--", linewidth=1.5)
+    ax.text(gb_spb + 15, len(plot_df) - 0.55, f"GB average {gb_spb:.0f}",
+            color=RED, fontsize=10)
+    ax.set_xlim(0, max(plot_df["severe_per_bvkm"]) * 1.20)
+    ax.set_xlabel("Severe crashes per billion vehicle-km")
+    style(ax, "Exposure-adjusted, central London towers over GB")
+    fig.savefig(ASSETS / "hotspot_exposure.png")
+    plt.close(fig)
+else:
+    print("WARNING: exposure chart skipped (no traffic data)")
+
+# DBSCAN comparison (eps = 300 m, min_samples = 10)
+sev = spatial.loc[spatial["is_severe"], ["latitude", "longitude"]].dropna().reset_index(drop=True)
+X = np.radians(sev.to_numpy(float))
+cluster_labels = DBSCAN(eps=300 / 6_371_000, min_samples=10, metric="haversine",
+                        algorithm="ball_tree").fit_predict(X)
+cluster_sizes = np.bincount(cluster_labels[cluster_labels >= 0])
+dbscan_clusters = int(len(cluster_sizes))
+dbscan_share = float((cluster_labels >= 0).mean())
+dbscan_ge20 = int((cluster_sizes >= 20).sum())
+dbscan_ge20_severe = int(cluster_sizes[cluster_sizes >= 20].sum())
+sev = sev.assign(cluster=cluster_labels)
+sev["lat_bin"] = (np.floor(sev["latitude"] / GRID_SIZE) * GRID_SIZE).round(2)
+sev["lon_bin"] = (np.floor(sev["longitude"] / GRID_SIZE) * GRID_SIZE).round(2)
+sev["cell"] = sev["lat_bin"].astype(str) + "," + sev["lon_bin"].astype(str)
+clustered = sev[sev["cluster"] >= 0]
+ari = float(adjusted_rand_score(clustered["cluster"], clustered["cell"]))
+
 # ---------------------------------------------------------------- appendix numbers
 appendix = {
     "n_total": n_total,
@@ -317,6 +493,24 @@ appendix = {
         }
         for t in [0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
     ],
+    "hotspot": {
+        "cells": int(len(cell_table)),
+        "cells_ge20": int((cell_table["total_crashes"] >= 20).sum()),
+        "persist_cells": int(len(half)),
+        "rho_severe": rho_sev,
+        "rho_rate": rho_rate,
+        "rho_total": rho_total,
+        "survivors_count": int(len(survivors)),
+        "survivors_rate": int(len(rate_survivors)),
+        "named": named_rows,
+        "dbscan_clusters": dbscan_clusters,
+        "dbscan_share": dbscan_share,
+        "dbscan_ge20": dbscan_ge20,
+        "dbscan_ge20_severe": dbscan_ge20_severe,
+        "ari_vs_grid": ari,
+        "gb_severe_per_bvkm": gb_spb,
+        "exposure_top": exposure_top,
+    },
 }
 import json
 (ASSETS / "appendix_numbers.json").write_text(json.dumps(appendix, indent=2))

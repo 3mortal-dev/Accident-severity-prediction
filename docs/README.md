@@ -21,6 +21,7 @@ pull requests, and issues that prove each decision.
 | Understand the results and why accuracy is low | [Evaluation](evaluation.md), [Why accuracy is low](../WHY_ACCURACY_IS_LOW.md) |
 | See who did what | [Contributions](contributions.md) |
 | See what is done and what is next | [Roadmap](roadmap.md) |
+| Hotspot findings (plain language) | [Hotspot findings](hotspots_findings.md) |
 
 ## Document map
 
@@ -35,6 +36,7 @@ pull requests, and issues that prove each decision.
 | [contributions.md](contributions.md) | Evidence-based contribution record from commits, PRs, reviews, issues, and the cleaning/EDA logs |
 | [reproducibility.md](reproducibility.md) | Environment, exact run order, regeneration of artifacts, known pitfalls |
 | [roadmap.md](roadmap.md) | Completed phases, implemented-but-unchecked phases, open issues, remaining work |
+| [hotspots_findings.md](hotspots_findings.md) | Plain-language summary of the nine persistent hotspots, exposure-adjusted rates, and DBSCAN comparison |
 
 ## Detailed records (kept in place)
 

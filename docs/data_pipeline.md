@@ -234,6 +234,27 @@ Every stage should preserve these:
 | Vehicles | 183,948 | 183,948 | 183,948 | No rows added or dropped |
 | Casualties | 127,883 | 127,883 | 127,883 | Not used for modelling |
 | Merged modelling table | — | 101,525 | — | Vehicles left-joined; target-missing rows dropped |
+| Hotspot grid (0.01°) | — | 36,662 | — | Cells with ≥1 crash; 437 cells have ≥20 crashes |
+
+## Stage 7 — Hotspot analysis (`notebooks/04_eda/eda_hotspots.ipynb`)
+
+The hotspot notebook produces:
+
+- `data/processed/hotspot_cells.parquet` — 36,662 grid cells with total/severe counts,
+  severe rate, half-year persistence columns (`n_H1`, `n_H2`, `severe_H1`, `severe_H2`,
+  `rate_H1`, `rate_H2`, `top_quintile_both_halves`), local authority, peak hour/weekday,
+  and DBSCAN cluster label. **Not committed to Git** (gitignored under `data/processed/`).
+- `data/processed/dbscan_hotspots.parquet` — 21 DBSCAN clusters with coordinates,
+  authority names, and bounding-box sizes.
+- `data/processed/maps/*.html` — Folium heatmap, choropleths (count and rate by local
+  authority), and top-cell marker maps. These are large and not committed to Git.
+
+The notebook downloads the DfT local-authority traffic file and the ONS Local Authority
+District boundary GeoJSON to `data/raw/external/` (gitignored) on first run, then caches
+them. These are not committed either.
+
+The hotspot analysis is a separate deliverable from the severity model; its outputs are
+intended for the dashboard/API phase.
 
 ## Commands
 
@@ -262,8 +283,9 @@ Then open the notebooks in this order:
 1. `notebooks/02_exploration/` — first look at the tables
 2. `notebooks/03_cleaning/` — cleaning walkthroughs
 3. `notebooks/04_eda/eda_data_quality.ipynb` — data-quality EDA
-4. `notebooks/06_split_preprocess/04_preprocess_check.ipynb` — split/preprocessor checks
-5. `notebooks/07_modeling/01_base_line_modeling.ipynb` — experiments and test evaluation
+4. `notebooks/04_eda/eda_hotspots.ipynb` — spatial hotspot analysis
+5. `notebooks/06_split_preprocess/04_preprocess_check.ipynb` — split/preprocessor checks
+6. `notebooks/07_modeling/01_base_line_modeling.ipynb` — experiments and test evaluation
 
 ## Known issues and pitfalls
 

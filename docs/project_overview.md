@@ -134,15 +134,14 @@ both the notes and what is actually in the repository.
 | 05 | Split and preprocessing | Implemented | `src/06_split_preprocess/`, commit `9674ad4`, `47f3c10`, notebook `04_preprocess_check.ipynb` |
 | 06 | Baseline models | Implemented | `notebooks/07_modeling/01_base_line_modeling.ipynb`, commit `41eee54` |
 | 07 | Advanced modelling | Not started | Only baseline families compared so far |
-| 08 | Hotspot analysis | Partial | `data/processed/hotspot_cells.parquet`, Obsidian hotspot note, issue #23 open |
+| 08 | Hotspot analysis | **Done** | Notebook committed; nine persistent hotspots; exposure rates; DBSCAN comparison |
 | 09 | Dashboard and API | Not started | — |
 | 10 | MLOps and deployment | Not started | — |
 | 11 | Report and documentation | In progress | This documentation suite |
 
 Open issues: [#11](https://github.com/3mortal-dev/Accident-severity-prediction/issues/11)
 (old/new shapes), [#16](https://github.com/3mortal-dev/Accident-severity-prediction/issues/16)
-(aggregate and merge), [#23](https://github.com/3mortal-dev/Accident-severity-prediction/issues/23)
-(hotspot analysis). See [roadmap.md](roadmap.md).
+(aggregate and merge). See [roadmap.md](roadmap.md).
 
 ## How to read the results
 

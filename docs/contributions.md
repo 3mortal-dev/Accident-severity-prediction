@@ -109,7 +109,9 @@ tested baseline model.
   the sanity-check notebook `cd394bd`.
 - Ran the baseline experiments and wrote the final test evaluation and the accuracy
   explanation `41eee54`; saved the winning pipeline `6d3d048`.
-- Added the first hotspot EDA implementation `cf6ae5a` (issue #23 remains open).
+- Added the first hotspot EDA implementation `cf6ae5a`, and completed the full hotspot
+  analysis with persistence, DBSCAN, exposure-adjusted rates, and nine named hotspots
+  (issue #23 **closed**).
 
 **Review and maintenance**
 
@@ -231,7 +233,7 @@ the person whose PR closed the issue.
 | Feature engineering and leakage audit | — | Ammar | `1b0a31f`, `e867570` |
 | Chronological split and preprocessing | — | Ammar | `47f3c10`, `9674ad4`, `cd394bd` |
 | Baseline modelling and evaluation | — | Ammar | `41eee54`, `6d3d048`, notebook 07 |
-| Hotspot analysis | #23 | Ammar (partial) | `cf6ae5a`, `hotspot_cells.parquet`; no committed notebook yet |
+| Hotspot analysis | #23 | Ammar | `cf6ae5a`, `eda_hotspots.ipynb`, `hotspot_cells.parquet`, `dbscan_hotspots.parquet`; persistence, DBSCAN, exposure, 9 named hotspots |
 | CI, labels, issue templates | — | Ammar | PR #7 and related commits |
 | README maintenance | — | Ammar; Abdelrahman | PRs #3, #4, #29 |
 
@@ -298,7 +300,7 @@ PR #31 was approved by two people (Abdelrahman and Sara), which is why the appro
 | [#20](https://github.com/3mortal-dev/Accident-severity-prediction/issues/20) | Task 2: Target and time patterns | Ammar | Closed | PR #34 |
 | [#21](https://github.com/3mortal-dev/Accident-severity-prediction/issues/21) | Task 3: Road and environment | Ammar | Closed | PRs #30, #36 |
 | [#22](https://github.com/3mortal-dev/Accident-severity-prediction/issues/22) | Task 4: Vehicles and people | Ammar | Closed | PR #33 |
-| [#23](https://github.com/3mortal-dev/Accident-severity-prediction/issues/23) | Hotspot analysis | Ammar | Open | — |
+| [#23](https://github.com/3mortal-dev/Accident-severity-prediction/issues/23) | Hotspot analysis | Ammar | **Closed** | Notebook, grid, DBSCAN, exposure rates, 9 named hotspots |
 | [#28](https://github.com/3mortal-dev/Accident-severity-prediction/issues/28) | Remove columns that are mostly null | Abdelrahman | Closed | PR #32 |
 
 ## Caveats and limitations

@@ -376,9 +376,55 @@ Task 3 ranked road and environment categories by severe rate; Task 4 studied veh
 and people but kept the casualty table out of the model. Each task had an owner and a PR.
 """)
 
-# ---------------------------------------------------------------- 9. leakage
+# ---------------------------------------------------------------- 9. hotspots
 s = add_slide()
-header(s, "Leakage control", "We removed anything the future knows", 9)
+header(s, "Spatial analysis", "Nine hotspots survive the persistence check", 9)
+image(s, "hotspot_named.png", 0.42, 1.72, 6.15, 4.35,
+      caption="Severe crashes and severe rate for the nine areas that survive.")
+image(s, "hotspot_persistence.png", 6.78, 1.72, 6.15, 4.35,
+      caption="Each dot is a 0.01° cell with ≥10 crashes in each half-year.")
+rect(s, 0.75, 6.30, 11.85, 0.58, PALE_TEAL,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.14)
+text(s, 0.98, 6.38, 11.4, 0.42,
+     "DBSCAN (300 m) finds 21 clusters; its five largest hold 138 severe crashes and agree with the grid (ARI 0.67).",
+     size=12, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, """
+Two results in one slide. Left: the nine areas that survive the half-year persistence
+check, with counts and rates. Right: the proof. Each dot is a grid cell with at least ten
+crashes in each half; the amber dots are top-20% on severe count in both halves. Spearman
+is +0.35 for severe count and +0.63 for total crashes — real but not deterministic. DBSCAN
+at 300 m agrees with the grid (adjusted Rand index 0.67) but chains along corridors, so we
+keep the grid as the reporting unit. Note that Central Westminster is a volume hotspot:
+its severe rate is 24.8%, slightly below the national 26.2%.
+""")
+
+# ---------------------------------------------------------------- 10. exposure
+s = add_slide()
+header(s, "Exposure", "Counts map traffic. Rates map risk.", 10)
+image(s, "hotspot_exposure.png", 0.42, 1.78, 6.55, 4.55,
+      caption="DfT 2025 local-authority traffic; GB average 77 per bn vehicle-km.")
+card(s, 7.20, 1.85, 5.55, 4.35, "Two different questions", [
+    "Where do severe crashes happen? Kent 839, Lancashire 720, Essex 714 — each carries 8–10 bn vehicle-km.",
+    "Where is a vehicle-km most likely to end in a severe crash? City of London 926, Westminster 559, Hackney 494.",
+    "Twice the traffic brings about 1.7× the severe crashes (log-log elasticity 0.74).",
+    "Reranking by force-standardised severity leaves the top 12 unchanged (ρ = 0.91).",
+], accent=AMBER, fill=PALE_AMBER, size=11.5)
+text(s, 0.78, 6.52, 11.8, 0.40,
+     "Caveat: vehicle-km counts motor traffic only. Central London's walking and cycling exposure makes its rate a floor, not an overstatement.",
+     size=11, color=GRAY, italic=True)
+notes(s, """
+This is the slide that stops the audience reading raw counts as risk. Kent, Lancashire and
+Essex top the severe-crash count because they carry huge traffic volumes. Once you divide by
+vehicle-km, the order inverts: the City of London is 926 per billion against a GB average of
+77. The elasticity is 0.74, so exposure matters but does not explain everything. The
+force-standardised check (rho 0.91) rules out the idea that London just codes severity more
+harshly. Be explicit about the limitation: vehicle-km misses pedestrian and cyclist exposure,
+so the central London number is conservative.
+""")
+
+# ---------------------------------------------------------------- 11. leakage
+s = add_slide()
+header(s, "Leakage control", "We removed anything the future knows", 11)
 table(s, [
     ["Category", "Examples", "Why removed"],
     ["Target relatives", "collision_severity, enhanced_severity_collision",
@@ -403,7 +449,7 @@ drop previously hid a leaked column, so now the pipeline fails loudly.
 
 # ---------------------------------------------------------------- 10. features
 s = add_slide()
-header(s, "Features", "33 features, all known at report time", 10)
+header(s, "Features", "33 features, all known at report time", 12)
 image(s, "feature_groups.png", 0.55, 1.80, 5.9, 4.7)
 bullets(s, 6.55, 1.95, 6.1, 4.4, [
     "5 numeric: latitude, longitude, speed limit, hour, vehicle count.",
@@ -420,7 +466,7 @@ decimal, so we kept the simpler representation.
 
 # ---------------------------------------------------------------- 11. split
 s = add_slide()
-header(s, "Validation design", "Three time blocks, no shuffling", 11)
+header(s, "Validation design", "Three time blocks, no shuffling", 13)
 image(s, "split_timeline.png", 0.65, 1.80, 12.05, 3.45)
 bullets(s, 0.90, 5.45, 11.6, 1.4, [
     "Train Jan–Aug (66,738) · validate Sep–Oct (17,194) · test Nov–Dec (17,593).",
@@ -435,7 +481,7 @@ the past. Emphasise that the test months were used exactly once.
 
 # ---------------------------------------------------------------- 12. models
 s = add_slide()
-header(s, "Models", "12 experiments across 5 families", 12)
+header(s, "Models", "12 experiments across 5 families", 14)
 image(s, "model_comparison.png", 0.65, 1.75, 12.0, 4.35)
 bullets(s, 0.90, 6.20, 11.6, 0.7, [
     "XGBoost wins by 0.0004 PR-AUC — treat the top three as tied. Every family beats the dummy (0.261).",
@@ -449,7 +495,7 @@ versus 0.26. LightGBM overfits more, with a higher train score but lower validat
 
 # ---------------------------------------------------------------- 13. results
 s = add_slide()
-header(s, "Results", "Held-out test: real but modest signal", 13)
+header(s, "Results", "Held-out test: real but modest signal", 15)
 image(s, "pr_curve.png", 0.55, 1.80, 6.95, 4.75)
 cards = [
     ("0.402", "PR-AUC (base 0.257)", TEAL),
@@ -473,7 +519,7 @@ do not oversell a 0.40 PR-AUC.
 
 # ---------------------------------------------------------------- 14. accuracy paradox
 s = add_slide()
-header(s, "The accuracy paradox", "Why the model reports 53%, not 74%", 14)
+header(s, "The accuracy paradox", "Why the model reports 53%, not 74%", 16)
 image(s, "threshold_tradeoff.png", 0.60, 1.75, 12.1, 3.55)
 rect(s, 0.85, 5.45, 11.65, 0.78, PALE_AMBER,
      shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
@@ -493,7 +539,7 @@ but recall collapses to under 9%. Never present 53% as a failure.
 
 # ---------------------------------------------------------------- 15. operating point
 s = add_slide()
-header(s, "Operating point", "The threshold is a decision, not a property", 15)
+header(s, "Operating point", "The threshold is a decision, not a property", 17)
 image(s, "confusion_matrix.png", 0.55, 1.85, 5.0, 4.5)
 rows = [["t", "Flagged", "Precision", "Recall", "Accuracy"]]
 for row in numbers["threshold_table"]:
@@ -514,7 +560,7 @@ versus the cost of a false alarm. The confusion matrix is at the selected thresh
 
 # ---------------------------------------------------------------- 16. contributions
 s = add_slide()
-header(s, "Team", "Every area had an owner", 16)
+header(s, "Team", "Every area had an owner", 18)
 image(s, "contributions.png", 0.60, 1.70, 12.1, 3.85)
 bullets(s, 0.90, 5.75, 11.6, 1.2, [
     "5 contributors · 100+ meaningful commits · 24 pull requests (23 merged) · 12 issues.",
@@ -529,7 +575,7 @@ full evidence-based breakdown is in docs/contributions.md if the committee wants
 
 # ---------------------------------------------------------------- 17. limitations
 s = add_slide()
-header(s, "Honest assessment", "Limitations and what we would do next", 17)
+header(s, "Honest assessment", "Limitations and what we would do next", 19)
 card(s, 0.75, 1.90, 5.85, 4.55, "Limitations", [
     "One chronological holdout — no uncertainty band.",
     "Probabilities are ranks, not calibrated risks.",
@@ -553,8 +599,9 @@ work is not finished. Then give a concrete, prioritised next-step list. Do not
 apologise for the result — frame it as the next milestone.
 """)
 
-# ---------------------------------------------------------------- 18. takeaway
+# ---------------------------------------------------------------- 20. takeaway
 s = add_slide()
+header(s, "Close", "A modest, honest ranker", 20)
 rect(s, 0, 0, SW, SH, NAVY)
 rect(s, 0, 0, 0.16, SH, TEAL)
 text(s, 0.85, 1.30, 11.6, 0.4, "TAKEAWAY", size=13, bold=True, color=TEAL)
@@ -574,7 +621,7 @@ invite questions.
 
 # ---------------------------------------------------------------- 19. appendix numbers
 s = add_slide()
-header(s, "Appendix", "Numbers you may cite", 19)
+header(s, "Appendix", "Numbers you may cite", 21)
 table(s, [
     ["Metric", "Validation", "Test"],
     ["PR-AUC", "0.4292", "0.4020"],
@@ -599,7 +646,7 @@ models/experiment_results.csv, models/test_results.csv, and docs/evaluation.md.
 
 # ---------------------------------------------------------------- 20. Q&A
 s = add_slide()
-header(s, "Appendix", "Anticipated questions", 20)
+header(s, "Appendix", "Anticipated questions", 22)
 qa_left = [
     ("Is 53% accuracy bad?", "It is below the 74% majority by design. Ranking quality is PR-AUC 0.402 vs 0.257."),
     ("Why not a random split?", "It leaks near-duplicate roads and periods; we score future collisions."),

@@ -15,7 +15,7 @@ the original plan**, and what is **still open**. It reflects the repository on
 | 05 | Split and preprocessing | **Implemented** | `split.py`, `preprocess.py`, sanity notebook. Not checked off in the Obsidian outline yet. |
 | 06 | Baseline models | **Implemented** | Dummy, LogReg, RF, XGBoost, LightGBM; validation comparison and final test evaluation |
 | 07 | Advanced modelling | **Not started** | Only baseline families so far |
-| 08 | Hotspot analysis | **Partial** | Grid artefact exists; no committed notebook; issue #23 open |
+| 08 | Hotspot analysis | **Done** | Notebook committed; nine persistent hotspots named; exposure-adjusted rates; DBSCAN comparison |
 | 09 | Dashboard and API | **Not started** | — |
 | 10 | MLOps and deployment | **Not started** | — |
 | 11 | Report and documentation | **In progress** | This documentation suite |
@@ -44,7 +44,7 @@ reviews the plan.
 |---|---|---|---|
 | [#11](https://github.com/3mortal-dev/Accident-severity-prediction/issues/11) | Show old and new shapes in the scripts | PR #12 (which added this) was closed without merging; later scripts print shapes themselves | Close the issue, or add a small shared helper that prints before/after shapes |
 | [#16](https://github.com/3mortal-dev/Accident-severity-prediction/issues/16) | Aggregate and merge | The modelling table left-joins vehicle aggregates, but there is no single reusable "aggregate all three tables" step | Decide whether casualties should be aggregated for EDA only; document the decision |
-| [#23](https://github.com/3mortal-dev/Accident-severity-prediction/issues/23) | Hotspot analysis | `hotspot_cells.parquet` exists, but there is no committed notebook | Commit the hotspot notebook and link it from [eda_summary.md](eda_summary.md) |
+| [#23](https://github.com/3mortal-dev/Accident-severity-prediction/issues/23) | Hotspot analysis | **Completed** — notebook committed with persistence, DBSCAN, exposure, and named hotspots | Close the issue; the notebook, grid artefact, and findings are in the repo |
 
 ## Immediate next steps
 
@@ -67,10 +67,10 @@ reviews the plan.
 
 ### 3. Hotspot analysis (phase 08)
 
-- Commit the hotspot notebook or script.
-- Document the grid definition, the smoothing/weighting choice, and the severe-rate
-  metric.
-- Produce static maps for the report.
+**Completed** — the notebook is committed, the grid artefact has persistence columns, DBSCAN
+comparison, exposure-adjusted rates, and nine named hotspots with plain-language descriptions.
+The remaining open item is publishing the Folium map HTML files if the dashboard phase needs
+them.
 
 ### 4. Dashboard and API (phase 09)
 
@@ -103,7 +103,6 @@ reviews the plan.
 | Single chronological holdout | One estimate, no uncertainty band | Add rolling-origin validation later |
 | No probability calibration | Probabilities are ranks, not calibrated risks | Calibrate before using thresholds as risk statements |
 | No automated tests | Regressions are caught only by running notebooks | Add unit tests for cleaning and feature building |
-| Hotspot work is outside the repo | The report cannot cite a committed notebook | Commit the notebook and data-generation script |
 | Agent-session commits in history | Commit counts are noisy | Keep excluding them from contribution counts, as [contributions.md](contributions.md) does |
 
 ## Definition of done for the next milestone

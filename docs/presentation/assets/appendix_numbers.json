@@ -68,5 +68,139 @@
       "recall": 0.08813108945969884,
       "accuracy": 0.7463195589154777
     }
-  ]
+  ],
+  "hotspot": {
+    "cells": 36662,
+    "cells_ge20": 437,
+    "persist_cells": 320,
+    "rho_severe": 0.3529350172819546,
+    "rho_rate": 0.1704092979347734,
+    "rho_total": 0.6293406898034621,
+    "survivors_count": 25,
+    "survivors_rate": 18,
+    "named": [
+      {
+        "name": "Central Westminster",
+        "severe": 115,
+        "total": 464,
+        "rate": 0.2478448275862069
+      },
+      {
+        "name": "Hackney",
+        "severe": 47,
+        "total": 198,
+        "rate": 0.23737373737373738
+      },
+      {
+        "name": "Southwark",
+        "severe": 44,
+        "total": 158,
+        "rate": 0.27848101265822783
+      },
+      {
+        "name": "City of London",
+        "severe": 43,
+        "total": 128,
+        "rate": 0.3359375
+      },
+      {
+        "name": "Kensington & Chelsea",
+        "severe": 29,
+        "total": 102,
+        "rate": 0.28431372549019607
+      },
+      {
+        "name": "Wandsworth",
+        "severe": 28,
+        "total": 117,
+        "rate": 0.23931623931623933
+      },
+      {
+        "name": "Haringey",
+        "severe": 26,
+        "total": 115,
+        "rate": 0.22608695652173913
+      },
+      {
+        "name": "Hammersmith & Fulham",
+        "severe": 16,
+        "total": 56,
+        "rate": 0.2857142857142857
+      },
+      {
+        "name": "Liverpool",
+        "severe": 16,
+        "total": 58,
+        "rate": 0.27586206896551724
+      }
+    ],
+    "dbscan_clusters": 21,
+    "dbscan_share": 0.012798858987351273,
+    "dbscan_ge20": 5,
+    "dbscan_ge20_severe": 138,
+    "ari_vs_grid": 0.6680640846842545,
+    "gb_severe_per_bvkm": 77.24270330899999,
+    "exposure_top": [
+      {
+        "dft_name": "City of London",
+        "severe": 66,
+        "bvkm": 0.0713,
+        "severe_per_bvkm": 925.6661991584853
+      },
+      {
+        "dft_name": "Westminster",
+        "severe": 255,
+        "bvkm": 0.4561,
+        "severe_per_bvkm": 559.0879193159395
+      },
+      {
+        "dft_name": "Hackney",
+        "severe": 135,
+        "bvkm": 0.2733,
+        "severe_per_bvkm": 493.96267837541166
+      },
+      {
+        "dft_name": "Southwark",
+        "severe": 204,
+        "bvkm": 0.4341,
+        "severe_per_bvkm": 469.93780234968904
+      },
+      {
+        "dft_name": "Islington",
+        "severe": 96,
+        "bvkm": 0.2248,
+        "severe_per_bvkm": 427.0462633451957
+      },
+      {
+        "dft_name": "Lambeth",
+        "severe": 187,
+        "bvkm": 0.4483,
+        "severe_per_bvkm": 417.13138523310283
+      },
+      {
+        "dft_name": "Kensington and Chelsea",
+        "severe": 127,
+        "bvkm": 0.3063,
+        "severe_per_bvkm": 414.6261834802481
+      },
+      {
+        "dft_name": "Camden",
+        "severe": 108,
+        "bvkm": 0.2749,
+        "severe_per_bvkm": 392.870134594398
+      },
+      {
+        "dft_name": "Hammersmith and Fulham",
+        "severe": 109,
+        "bvkm": 0.3009,
+        "severe_per_bvkm": 362.2465935526753
+      },
+      {
+        "dft_name": "Haringey",
+        "severe": 110,
+        "bvkm": 0.3258,
+        "severe_per_bvkm": 337.6304481276857
+      }
+    ]
+  }
 }
