@@ -1,0 +1,627 @@
+"""Build the Accident Severity Prediction presentation as a .pptx file.
+
+Charts are produced by make_charts.py first. This script lays them out with
+titles, minimal text, speaker notes, and two appendix slides.
+
+Usage (from the repo root):
+    .venv/bin/python docs/presentation/make_charts.py
+    .venv/bin/python docs/presentation/build_deck.py
+"""
+from pathlib import Path
+import json
+
+from PIL import Image
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE / "assets"
+OUT = HERE / "Accident_Severity_Prediction.pptx"
+
+# ---------------------------------------------------------------- palette
+NAVY = RGBColor(0x0F, 0x2A, 0x44)
+TEAL = RGBColor(0x1F, 0x9E, 0x8F)
+AMBER = RGBColor(0xE8, 0xA3, 0x3D)
+RED = RGBColor(0xC8, 0x55, 0x3D)
+GRAY = RGBColor(0x5B, 0x67, 0x70)
+LIGHT = RGBColor(0xE9, 0xEE, 0xF2)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+PALE_TEAL = RGBColor(0xE4, 0xF2, 0xF0)
+PALE_AMBER = RGBColor(0xFB, 0xF0, 0xDF)
+
+FONT = "Calibri"
+SW, SH = 13.333, 7.5
+
+numbers = json.loads((ASSETS / "appendix_numbers.json").read_text())
+
+prs = Presentation()
+prs.slide_width = Inches(SW)
+prs.slide_height = Inches(SH)
+BLANK = prs.slide_layouts[6]
+
+
+# ---------------------------------------------------------------- helpers
+def add_slide():
+    return prs.slides.add_slide(BLANK)
+
+
+def rect(slide, x, y, w, h, fill, line=None, shape=MSO_SHAPE.RECTANGLE, radius=None):
+    shp = slide.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = fill
+    if line is None:
+        shp.line.fill.background()
+    else:
+        shp.line.color.rgb = line
+        shp.line.width = Pt(1)
+    shp.shadow.inherit = False
+    if radius is not None and shape == MSO_SHAPE.ROUNDED_RECTANGLE:
+        shp.adjustments[0] = radius
+    return shp
+
+
+def text(slide, x, y, w, h, value, size=18, bold=False, color=NAVY,
+         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, italic=False, spacing=1.0):
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = anchor
+    p = tf.paragraphs[0]
+    p.alignment = align
+    p.line_spacing = spacing
+    run = p.add_run()
+    run.text = value
+    f = run.font
+    f.name = FONT
+    f.size = Pt(size)
+    f.bold = bold
+    f.italic = italic
+    f.color.rgb = color
+    return box
+
+
+def bullets(slide, x, y, w, h, items, size=18, space_after=10, bullet_color=TEAL,
+            body_color=NAVY, spacing=1.08):
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    for i, item in enumerate(items):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.space_after = Pt(space_after)
+        p.line_spacing = spacing
+        r1 = p.add_run()
+        r1.text = "•  "
+        r1.font.name = FONT
+        r1.font.size = Pt(size)
+        r1.font.bold = True
+        r1.font.color.rgb = bullet_color
+        r2 = p.add_run()
+        r2.text = item
+        r2.font.name = FONT
+        r2.font.size = Pt(size)
+        r2.font.color.rgb = body_color
+    return box
+
+
+def header(slide, kicker, title, number):
+    rect(slide, 0.55, 0.50, 0.07, 1.12, TEAL)
+    text(slide, 0.80, 0.42, 11.9, 0.30, kicker.upper(), size=12, bold=True, color=TEAL)
+    text(slide, 0.80, 0.72, 11.9, 0.95, title, size=30, bold=True, color=NAVY)
+    footer(slide, number)
+
+
+def footer(slide, number):
+    rect(slide, 0.70, 7.06, 11.93, 0.012, LIGHT)
+    text(slide, 0.70, 7.13, 8.0, 0.22,
+         "Accident Severity Prediction  ·  UK STATS19 2025", size=9, color=GRAY)
+    text(slide, 11.2, 7.13, 1.43, 0.22, str(number), size=9, color=GRAY,
+         align=PP_ALIGN.RIGHT)
+
+
+def image(slide, name, x, y, max_w, max_h, caption=None):
+    path = ASSETS / name
+    iw, ih = Image.open(path).size
+    scale = min(max_w / iw, max_h / ih)
+    w, h = iw * scale, ih * scale
+    px = x + (max_w - w) / 2
+    py = y + (max_h - h) / 2
+    slide.shapes.add_picture(str(path), Inches(px), Inches(py), Inches(w), Inches(h))
+    if caption:
+        text(slide, x, y + max_h + 0.05, max_w, 0.28, caption, size=11,
+             color=GRAY, align=PP_ALIGN.CENTER, italic=True)
+    return px, py, w, h
+
+
+def card(slide, x, y, w, h, heading, items, accent=TEAL, fill=LIGHT, size=15):
+    rect(slide, x, y, w, h, fill, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.06)
+    rect(slide, x, y, 0.06, h, accent)
+    text(slide, x + 0.28, y + 0.18, w - 0.5, 0.35, heading, size=17, bold=True, color=accent)
+    bullets(slide, x + 0.28, y + 0.62, w - 0.5, h - 0.75, items, size=size,
+            space_after=6, bullet_color=accent)
+
+
+def kpi(slide, x, y, w, h, value, label, accent=TEAL):
+    rect(slide, x, y, w, h, LIGHT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.10)
+    text(slide, x + 0.18, y + 0.10, w - 0.36, h * 0.52, value, size=26, bold=True,
+         color=accent, anchor=MSO_ANCHOR.MIDDLE)
+    text(slide, x + 0.18, y + h * 0.56, w - 0.36, h * 0.36, label, size=10,
+         color=GRAY, anchor=MSO_ANCHOR.MIDDLE)
+
+
+def table(slide, data, x, y, w, col_fractions, row_h=0.42, header_row=True,
+          font_size=12.5, header_fill=NAVY):
+    rows, cols = len(data), len(data[0])
+    shape = slide.shapes.add_table(rows, cols, Inches(x), Inches(y), Inches(w),
+                                   Inches(row_h * rows))
+    tbl = shape.table
+    tbl.first_row = header_row
+    for j, frac in enumerate(col_fractions):
+        tbl.columns[j].width = Inches(w * frac)
+    for i, row in enumerate(data):
+        tbl.rows[i].height = Inches(row_h)
+        for j, value in enumerate(row):
+            cell = tbl.cell(i, j)
+            cell.margin_left = Inches(0.10)
+            cell.margin_right = Inches(0.06)
+            cell.margin_top = Inches(0.02)
+            cell.margin_bottom = Inches(0.02)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cell.fill.solid()
+            if i == 0 and header_row:
+                cell.fill.fore_color.rgb = header_fill
+            else:
+                cell.fill.fore_color.rgb = WHITE if i % 2 else LIGHT
+            tf = cell.text_frame
+            tf.word_wrap = True
+            p = tf.paragraphs[0]
+            p.text = ""
+            run = p.add_run()
+            run.text = str(value)
+            run.font.name = FONT
+            run.font.size = Pt(font_size)
+            run.font.bold = bool(i == 0 and header_row)
+            run.font.color.rgb = WHITE if (i == 0 and header_row) else NAVY
+    return tbl
+
+
+def notes(slide, value):
+    slide.notes_slide.notes_text_frame.text = value.strip()
+
+
+def pct(v):
+    return f"{v * 100:.0f}%"
+
+
+# ---------------------------------------------------------------- 1. title
+s = add_slide()
+rect(s, 0, 0, SW, SH, NAVY)
+rect(s, 0, 0, 0.16, SH, TEAL)
+rect(s, 0.85, 1.62, 1.5, 0.06, AMBER)
+text(s, 0.85, 1.85, 11.4, 1.5,
+     "Accident Severity\nPrediction", size=46, bold=True, color=WHITE, spacing=0.95)
+text(s, 0.85, 3.55, 10.8, 0.9,
+     "Ranking severe collisions from UK STATS19 2025 data",
+     size=21, color=TEAL)
+text(s, 0.85, 4.55, 10.8, 0.5,
+     "Ammar  ·  Abdelrahman Walid Elmarsafawy  ·  Jana Mahmoud  ·  Abdelrhman  ·  Sara Mahmoud",
+     size=13, color=RGBColor(0xC9, 0xD4, 0xDE))
+text(s, 0.85, 5.05, 10.8, 0.4, "Graduation project  ·  December 2026",
+     size=13, color=RGBColor(0x9F, 0xB0, 0xBF))
+
+chips = [("101,525", "collisions"), ("33", "features"), ("1.57×", "lift over base rate")]
+cx = 0.85
+for value, label in chips:
+    rect(s, cx, 5.95, 2.55, 0.78, RGBColor(0x16, 0x3A, 0x5C),
+         shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+    text(s, cx + 0.20, 6.03, 1.1, 0.6, value, size=20, bold=True, color=AMBER,
+         anchor=MSO_ANCHOR.MIDDLE)
+    text(s, cx + 1.30, 6.03, 1.15, 0.6, label, size=10, color=WHITE,
+         anchor=MSO_ANCHOR.MIDDLE)
+    cx += 2.75
+notes(s, """
+Open with the one-sentence pitch: we built a model that ranks collisions by the
+probability that they are fatal or serious, using only information available when
+the collision is reported. Emphasise that this is a risk ranker, not a real-time
+crash predictor. Keep the title slide brief — about 20 seconds.
+""")
+
+# ---------------------------------------------------------------- 2. problem
+s = add_slide()
+header(s, "The problem", "Severe crashes are rare. That is the problem.", 2)
+text(s, 0.82, 2.05, 4.15, 1.95, "26.2%", size=78, bold=True, color=TEAL,
+     anchor=MSO_ANCHOR.MIDDLE)
+text(s, 0.90, 4.18, 4.05, 0.9, "of collisions are\nfatal or serious", size=18,
+     color=NAVY, spacing=1.05)
+bullets(s, 4.75, 2.05, 7.7, 4.4, [
+    "26,644 of 101,525 collisions are severe — 74% are only slight.",
+    "Predicting “slight” every time already scores 74.3% accuracy.",
+    "Road-safety teams cannot investigate everything, so they need a ranked shortlist.",
+    "Accuracy rewards the wrong behaviour. Ranking quality is what matters.",
+], size=18, space_after=14)
+notes(s, """
+The hook: severe collisions are the minority. If we optimise for accuracy, the model
+quickly learns to say “slight” and looks good while missing the crashes that matter.
+That framing drives the rest of the deck. Say the 26.2% figure once, clearly.
+""")
+
+# ---------------------------------------------------------------- 3. what we built
+s = add_slide()
+header(s, "Scope", "What we built — and what we did not", 3)
+card(s, 0.75, 1.95, 5.85, 4.55, "What it is", [
+    "A severe-collision risk ranker",
+    "Trained on 2025 STATS19 data",
+    "Scores an already-reported collision",
+    "Uses report-time road, time, and vehicle features",
+    "Evaluated on a chronological holdout",
+], accent=TEAL, fill=PALE_TEAL)
+card(s, 6.85, 1.95, 5.85, 4.55, "What it is not", [
+    "Real-time crash prediction",
+    "A causal model",
+    "A casualty-level model",
+    "Deployed in production — yet",
+], accent=GRAY, fill=LIGHT)
+notes(s, """
+Draw the boundary clearly. The model scores a collision that has already happened,
+from features known at report time. It does not forecast where a crash will occur,
+and it does not claim that changing a feature would change severity. This slide
+prevents the most common misunderstanding in Q&A.
+""")
+
+# ---------------------------------------------------------------- 4. data
+s = add_slide()
+header(s, "Data", "Three linked tables, one code guide", 4)
+table(s, [
+    ["Table", "Rows", "Grain", "Role"],
+    ["Collisions", "101,525", "One per collision", "Target + road features"],
+    ["Vehicles", "183,948", "One per vehicle", "Aggregated to collision flags"],
+    ["Casualties", "127,883", "One per casualty", "Excluded — leaks the outcome"],
+    ["Code guide", "—", "One per field/code", "Decodes numeric codes"],
+], 0.80, 2.05, 11.75, [0.17, 0.14, 0.24, 0.45], row_h=0.62, font_size=14)
+text(s, 0.82, 5.55, 11.6, 0.6,
+     "All 2025. Joined on collision_index. Raw files are downloaded by the scripts in src/01_data_preparation/.",
+     size=12, color=GRAY, italic=True)
+text(s, 0.82, 6.10, 11.6, 0.5,
+     "Casualties describe the outcome of the crash, so they are used for EDA only — never for modelling.",
+     size=13, color=NAVY)
+notes(s, """
+Keep this factual. Three tables plus a code guide, all for 2025. The key design
+decision is already visible: the casualties table is excluded from modelling because
+it describes outcomes. Vehicles are aggregated to one row per collision.
+""")
+
+# ---------------------------------------------------------------- 5. imbalance
+s = add_slide()
+header(s, "Target", "The class imbalance that drives every decision", 5)
+image(s, "class_balance.png", 0.75, 1.85, 11.85, 3.35)
+rect(s, 0.85, 5.55, 11.65, 0.95, PALE_AMBER,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+text(s, 1.10, 5.68, 11.15, 0.7,
+     "Severe = fatal + serious: 1,453 fatal, 25,191 serious, 74,881 slight.",
+     size=17, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+text(s, 0.90, 6.62, 11.5, 0.3,
+     "Predicting “slight” for every collision would already score 74.3% accuracy.",
+     size=12, color=GRAY, italic=True)
+notes(s, """
+This is the slide that sets up the accuracy paradox. The bar is deliberately simple:
+three quarters of the data is the negative class. Pause on the 74.3% statement. The
+audience should feel that accuracy is a trap before they see any model result.
+""")
+
+# ---------------------------------------------------------------- 6. pipeline
+s = add_slide()
+header(s, "Method", "From raw files to a tested model", 6)
+image(s, "pipeline.png", 0.75, 1.95, 11.85, 2.85)
+bullets(s, 0.90, 5.15, 11.6, 1.5, [
+    "Cleaning fixes fake nulls and builds the target; no imputation or scaling before the split.",
+    "Decoding adds readable labels; feature engineering turns them into 33 model inputs.",
+], size=16, space_after=8)
+notes(s, """
+Walk left to right, not through every script. The point is that this is a pipeline,
+not a single notebook: data preparation, cleaning, decoding, EDA, feature engineering,
+the chronological split, and only then the model. Stress that preprocessing happens
+after the split to avoid leakage.
+""")
+
+# ---------------------------------------------------------------- 7. cleaning
+s = add_slide()
+header(s, "Cleaning", "Fix what is always wrong — and log it", 7)
+bullets(s, 0.85, 2.00, 7.1, 4.3, [
+    "Fake nulls → NaN using the 2025 code guide (-1 and per-column unknown codes).",
+    "Rebuilt every _label column so codes and labels agree.",
+    "Parsed date + time into one datetime; built the binary severe target.",
+    "Verified keys and row counts; no imputation, scaling, or resampling.",
+    "Every replacement logged with counts, owner, and PR reference.",
+], size=16.5, space_after=12)
+table(s, [
+    ["Table", "Rows kept"],
+    ["Collisions", "101,525"],
+    ["Vehicles", "183,948"],
+    ["Casualties", "127,883"],
+], 8.35, 2.15, 4.35, [0.60, 0.40], row_h=0.58, font_size=14)
+notes(s, """
+The cleaning policy is intentionally narrow: fix values that are always wrong, and
+leave judgement calls to EDA. Every change is logged. The row-count table shows that
+cleaning did not silently add or drop rows. If asked, mention that the vehicles
+script is the strictest: it validates every code against the guide before changing it.
+""")
+
+# ---------------------------------------------------------------- 8. EDA
+s = add_slide()
+header(s, "Exploratory analysis", "Four questions before modelling", 8)
+card(s, 0.75, 1.90, 5.80, 2.15, "1 · Data quality", [
+    "Missingness is structural, not random.",
+    "Dropped 100%-null and historic fields.",
+], accent=NAVY, fill=LIGHT, size=13.5)
+card(s, 6.75, 1.90, 5.80, 2.15, "2 · Target & time", [
+    "26.2% severe; stable across 2025.",
+    "A chronological split is safe.",
+], accent=TEAL, fill=PALE_TEAL, size=13.5)
+card(s, 0.75, 4.25, 5.80, 2.15, "3 · Road & environment", [
+    "Ranked categories by severe rate.",
+    "Road class, speed, light, surface.",
+], accent=AMBER, fill=PALE_AMBER, size=13.5)
+card(s, 6.75, 4.25, 5.80, 2.15, "4 · Vehicles & people", [
+    "Vehicle-presence flags for the model.",
+    "Casualty table analysed, not modelled.",
+], accent=GRAY, fill=LIGHT, size=13.5)
+notes(s, """
+Summarise, do not present four more decks. Task 1 found that most missingness is
+structural; Task 2 confirmed the target rate is stable and motivated the split;
+Task 3 ranked road and environment categories by severe rate; Task 4 studied vehicles
+and people but kept the casualty table out of the model. Each task had an owner and a PR.
+""")
+
+# ---------------------------------------------------------------- 9. leakage
+s = add_slide()
+header(s, "Leakage control", "We removed anything the future knows", 9)
+table(s, [
+    ["Category", "Examples", "Why removed"],
+    ["Target relatives", "collision_severity, enhanced_severity_collision",
+     "Derived from the outcome"],
+    ["Post-crash fields", "number_of_casualties, police attendance, casualties table",
+     "Known only after the crash"],
+    ["Duplicates", "all _label columns, *_historic fields", "Redundant"],
+    ["Identifiers", "collision_index, LSOA, police_force",
+     "No generalisation / regional shortcut"],
+], 0.75, 1.95, 11.85, [0.20, 0.47, 0.33], row_h=0.72, font_size=13)
+rect(s, 0.85, 5.75, 11.65, 0.80, PALE_TEAL,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+text(s, 1.10, 5.86, 11.15, 0.58,
+     "A strict guard raises an error if an unregistered feature reaches the preprocessor.",
+     size=15, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, """
+This is the slide that earns technical credibility. Leakage is the easiest way to get
+a beautiful but useless model. We removed target relatives, post-crash fields, label
+duplicates, and high-cardinality identifiers. The strict guard is important: a silent
+drop previously hid a leaked column, so now the pipeline fails loudly.
+""")
+
+# ---------------------------------------------------------------- 10. features
+s = add_slide()
+header(s, "Features", "33 features, all known at report time", 10)
+image(s, "feature_groups.png", 0.55, 1.80, 5.9, 4.7)
+bullets(s, 6.55, 1.95, 6.1, 4.4, [
+    "5 numeric: latitude, longitude, speed limit, hour, vehicle count.",
+    "13 boolean: night, rush hour, dark, high speed, vehicle-type flags.",
+    "15 categorical: road class, junction, light, weather, surface, rurality.",
+    "sin/cos hour features were tested — the gain was negligible, so they are off.",
+], size=15.5, space_after=12)
+notes(s, """
+Do not read all 33 names. Group them and give one example per group. The sin/cos
+point is a nice detail if the committee asks about feature engineering: we tried the
+textbook cyclical encoding on the same split and it changed PR-AUC only in the fourth
+decimal, so we kept the simpler representation.
+""")
+
+# ---------------------------------------------------------------- 11. split
+s = add_slide()
+header(s, "Validation design", "Three time blocks, no shuffling", 11)
+image(s, "split_timeline.png", 0.65, 1.80, 12.05, 3.45)
+bullets(s, 0.90, 5.45, 11.6, 1.4, [
+    "Train Jan–Aug (66,738) · validate Sep–Oct (17,194) · test Nov–Dec (17,593).",
+    "Test is touched once. Model and threshold are chosen on validation only.",
+], size=16, space_after=8)
+notes(s, """
+Explain why not a random split: near-duplicate road segments and adjacent time
+periods would appear in both train and test, inflating the scores. A chronological
+split matches the real use case — score a future collision with a model trained on
+the past. Emphasise that the test months were used exactly once.
+""")
+
+# ---------------------------------------------------------------- 12. models
+s = add_slide()
+header(s, "Models", "12 experiments across 5 families", 12)
+image(s, "model_comparison.png", 0.65, 1.75, 12.0, 4.35)
+bullets(s, 0.90, 6.20, 11.6, 0.7, [
+    "XGBoost wins by 0.0004 PR-AUC — treat the top three as tied. Every family beats the dummy (0.261).",
+], size=14, space_after=4)
+notes(s, """
+The comparison is on validation PR-AUC, the primary metric. XGBoost, XGBoost + SMOTE,
+and weighted XGBoost are within four ten-thousandths of each other; do not claim a
+clear winner among them. The meaningful comparison is model versus dummy: about 0.43
+versus 0.26. LightGBM overfits more, with a higher train score but lower validation score.
+""")
+
+# ---------------------------------------------------------------- 13. results
+s = add_slide()
+header(s, "Results", "Held-out test: real but modest signal", 13)
+image(s, "pr_curve.png", 0.55, 1.80, 6.95, 4.75)
+cards = [
+    ("0.402", "PR-AUC (base 0.257)", TEAL),
+    ("0.669", "ROC-AUC", NAVY),
+    ("1.57×", "lift over base rate", AMBER),
+    ("77.4%", "recall at t = 0.22", TEAL),
+    ("32.7%", "precision at t = 0.22", GRAY),
+]
+cy = 1.90
+for value, label, colour in cards:
+    kpi(s, 7.85, cy, 4.65, 0.86, value, label, accent=colour)
+    cy += 0.94
+text(s, 7.85, 6.62, 4.7, 0.3,
+     "Test: Nov–Dec 2025 · 17,593 collisions", size=10, color=GRAY, italic=True)
+notes(s, """
+Lead with the ranking numbers, not accuracy. PR-AUC 0.402 against a base rate of
+0.257 is a 1.57-times lift; ROC-AUC is 0.669. At the validation-selected threshold the
+model catches 77% of severe collisions with 33% precision. Say “modest but real” —
+do not oversell a 0.40 PR-AUC.
+""")
+
+# ---------------------------------------------------------------- 14. accuracy paradox
+s = add_slide()
+header(s, "The accuracy paradox", "Why the model reports 53%, not 74%", 14)
+image(s, "threshold_tradeoff.png", 0.60, 1.75, 12.1, 3.55)
+rect(s, 0.85, 5.45, 11.65, 0.78, PALE_AMBER,
+     shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+text(s, 1.10, 5.55, 11.15, 0.58,
+     "Accuracy rewards predicting “slight”. Recall rewards finding severe crashes.",
+     size=16, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
+bullets(s, 0.90, 6.35, 11.6, 0.6, [
+    "At t = 0.22 the model flags 61% of collisions and catches 77% of severe ones; at t = 0.50 recall falls to 8.8%.",
+], size=12.5, space_after=2)
+notes(s, """
+This is the most important slide. The threshold was chosen on validation to maximise
+F1, which gives t about 0.22. That flags 61% of collisions and catches 77% of severe
+ones, but accuracy drops to 53%, below the 74% majority baseline. That is deliberate:
+the threshold trades accuracy for recall. At t = 0.50 accuracy looks respectable again,
+but recall collapses to under 9%. Never present 53% as a failure.
+""")
+
+# ---------------------------------------------------------------- 15. operating point
+s = add_slide()
+header(s, "Operating point", "The threshold is a decision, not a property", 15)
+image(s, "confusion_matrix.png", 0.55, 1.85, 5.0, 4.5)
+rows = [["t", "Flagged", "Precision", "Recall", "Accuracy"]]
+for row in numbers["threshold_table"]:
+    rows.append([
+        f"{row['t']:.2f}", pct(row["flagged"]), pct(row["precision"]),
+        pct(row["recall"]), pct(row["accuracy"]),
+    ])
+table(s, rows, 5.95, 1.95, 6.55, [0.14, 0.18, 0.22, 0.20, 0.26], row_h=0.50, font_size=13)
+text(s, 5.95, 5.45, 6.55, 0.85,
+     "Choose high recall for triage; choose high precision for enforcement. There is no single best threshold.",
+     size=12.5, color=GRAY, italic=True)
+notes(s, """
+Use the table to show that the model is not stuck at one operating point. At 0.20 it
+catches 83% of severe collisions but flags two thirds of all rows. At 0.50 it flags
+only 4% and catches 9%. The right choice depends on the cost of a missed severe crash
+versus the cost of a false alarm. The confusion matrix is at the selected threshold.
+""")
+
+# ---------------------------------------------------------------- 16. contributions
+s = add_slide()
+header(s, "Team", "Every area had an owner", 16)
+image(s, "contributions.png", 0.60, 1.70, 12.1, 3.85)
+bullets(s, 0.90, 5.75, 11.6, 1.2, [
+    "5 contributors · 100+ meaningful commits · 24 pull requests (23 merged) · 12 issues.",
+    "Ammar: infrastructure, features, split, modelling, docs.  Abdelrahman: merging/decoding, casualty cleaning, EDA Task 1.",
+    "Jana: vehicle cleaning, EDA Task 2.  Abdelrhman: casualty batch 2, EDA Task 3.  Sara: EDA Task 4.",
+], size=12.5, space_after=4)
+notes(s, """
+Keep this brief — one slide, not a credits reel. The point is coverage: every part of
+the pipeline had an owner, and the work went through pull requests and review. The
+full evidence-based breakdown is in docs/contributions.md if the committee wants it.
+""")
+
+# ---------------------------------------------------------------- 17. limitations
+s = add_slide()
+header(s, "Honest assessment", "Limitations and what we would do next", 17)
+card(s, 0.75, 1.90, 5.85, 4.55, "Limitations", [
+    "One chronological holdout — no uncertainty band.",
+    "Probabilities are ranks, not calibrated risks.",
+    "Static report-time features only.",
+    "Temporal drift: test months are later than train.",
+    "Hotspot analysis is partial.",
+    "No causal claims: importance is association.",
+], accent=RED, fill=RGBColor(0xF7, 0xE9, 0xE7), size=14)
+card(s, 6.85, 1.90, 5.85, 4.55, "Next steps", [
+    "Hyperparameter search on validation only.",
+    "Probability calibration (isotonic or Platt).",
+    "Commit the hotspot notebook and maps.",
+    "Dashboard / API around the saved pipeline.",
+    "Automated tests in CI.",
+    "A reproducible training command, not only a notebook.",
+], accent=TEAL, fill=PALE_TEAL, size=14)
+notes(s, """
+Honesty scores points. Say plainly that this is one holdout, not cross-validation;
+that the probabilities rank rows but are not calibrated risks; and that the hotspot
+work is not finished. Then give a concrete, prioritised next-step list. Do not
+apologise for the result — frame it as the next milestone.
+""")
+
+# ---------------------------------------------------------------- 18. takeaway
+s = add_slide()
+rect(s, 0, 0, SW, SH, NAVY)
+rect(s, 0, 0, 0.16, SH, TEAL)
+text(s, 0.85, 1.30, 11.6, 0.4, "TAKEAWAY", size=13, bold=True, color=TEAL)
+text(s, 0.85, 1.85, 11.6, 2.4,
+     "A modest, honest ranker:\n1.57× lift over the base rate,\n77% recall at a deliberate operating point.",
+     size=32, bold=True, color=WHITE, spacing=1.08)
+rect(s, 0.85, 4.65, 1.5, 0.06, AMBER)
+text(s, 0.85, 4.95, 11.6, 0.45,
+     "github.com/3mortal-dev/Accident-severity-prediction",
+     size=16, color=RGBColor(0xC9, 0xD4, 0xDE))
+text(s, 0.85, 5.85, 11.6, 0.8, "Thank you — questions?", size=26, bold=True, color=TEAL)
+notes(s, """
+End on the honest claim: a 1.57-times lift over the base rate and 77% recall at a
+recall-oriented operating point. Do not add new numbers in the closing. Pause, then
+invite questions.
+""")
+
+# ---------------------------------------------------------------- 19. appendix numbers
+s = add_slide()
+header(s, "Appendix", "Numbers you may cite", 19)
+table(s, [
+    ["Metric", "Validation", "Test"],
+    ["PR-AUC", "0.4292", "0.4020"],
+    ["ROC-AUC", "0.6821", "0.6687"],
+    ["Precision", "0.3428", "0.3267"],
+    ["Recall", "0.7853", "0.7737"],
+    ["F1", "0.4772", "0.4594"],
+    ["Accuracy", "0.5506", "0.5325"],
+    ["Majority accuracy", "0.7388", "0.7433"],
+], 0.85, 1.95, 7.4, [0.44, 0.28, 0.28], row_h=0.48, font_size=13.5)
+bullets(s, 8.60, 2.05, 4.0, 3.8, [
+    "Base rate: 0.2612 validation, 0.2567 test.",
+    "Threshold: 0.2225, chosen on validation F1.",
+    "Test rows: 17,593; severe: 4,516.",
+    "Operating point: 77.4% recall, 32.7% precision.",
+], size=13.5, space_after=10)
+notes(s, """
+Reference slide. Keep it in the appendix and jump to it only if someone asks for the
+exact validation-versus-test numbers. Every value here is traceable to
+models/experiment_results.csv, models/test_results.csv, and docs/evaluation.md.
+""")
+
+# ---------------------------------------------------------------- 20. Q&A
+s = add_slide()
+header(s, "Appendix", "Anticipated questions", 20)
+qa_left = [
+    ("Is 53% accuracy bad?", "It is below the 74% majority by design. Ranking quality is PR-AUC 0.402 vs 0.257."),
+    ("Why not a random split?", "It leaks near-duplicate roads and periods; we score future collisions."),
+    ("Can it predict crashes?", "No — it scores an already-reported collision, not a future event."),
+]
+qa_right = [
+    ("Why XGBoost?", "Best validation PR-AUC, but the top three variants are statistically tied."),
+    ("What about leakage?", "Target relatives and post-crash fields removed; a strict guard fails loudly."),
+    ("What is next?", "Hyperparameter search, calibration, hotspot notebook, dashboard/API."),
+]
+for col, qas in enumerate([qa_left, qa_right]):
+    x = 0.80 + col * 6.05
+    y = 1.95
+    for q, a in qas:
+        text(s, x, y, 5.65, 0.34, q, size=14, bold=True, color=TEAL)
+        text(s, x, y + 0.36, 5.65, 0.85, a, size=12, color=NAVY)
+        y += 1.50
+notes(s, """
+Use these as prompts, not a script. The two questions that matter most are the
+accuracy question and the “can it predict crashes” question. Answer both with the
+same framing: it is a ranker for reported collisions, and accuracy is the wrong lens.
+""")
+
+prs.save(OUT)
+print(f"Saved {OUT} ({len(prs.slides)} slides)")
