@@ -117,3 +117,4 @@ websocket-client==1.9.2
 wheel==0.48.0
 wrapt==2.6.0.dev1
 xlrd==2.0.2
+folium==0.20.0
