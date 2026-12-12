@@ -3,6 +3,12 @@
 The app lives in ``src/07_deployment``.  It finds the repository root by walking
 up from this file, so it also works when started from another working directory.
 Set ``ACCIDENT_PROJECT_ROOT`` to override the detected repository.
+
+The modelling code is imported from the project itself:
+
+* ``src/05_feature_selection_engineering/feature_engineering_module.py``
+* ``src/06_split_preprocess/split.py``
+* ``src/06_split_preprocess/preprocess.py``
 """
 
 from __future__ import annotations
@@ -85,8 +91,20 @@ st.markdown(
 # ---------------------------------------------------------------------------
 # Paths, model and data access
 # ---------------------------------------------------------------------------
+def _looks_like_project_root(candidate: Path) -> bool:
+    """Use source files as markers, not only git-ignored parquet data."""
+    markers = [
+        candidate / "src" / "05_feature_selection_engineering" / "feature_engineering_module.py",
+        candidate / "src" / "06_split_preprocess" / "split.py",
+        candidate / "src" / "06_split_preprocess" / "preprocess.py",
+        candidate / "data" / "processed" / "collisions_clean.parquet",
+        candidate / ".git",
+    ]
+    return any(marker.exists() for marker in markers)
+
+
 def find_project_root() -> Path | None:
-    """Find the repository that contains the processed parquet tables."""
+    """Find the repository containing the shared modelling source files."""
     candidates: list[Path] = []
     env_root = os.getenv("ACCIDENT_PROJECT_ROOT")
     if env_root:
@@ -98,13 +116,30 @@ def find_project_root() -> Path | None:
         if candidate in seen:
             continue
         seen.add(candidate)
-        if (candidate / "data" / "processed" / "collisions_clean.parquet").exists():
+        if _looks_like_project_root(candidate):
             return candidate
     return None
 
 
 PROJECT_ROOT = find_project_root()
 DATA_DIR = PROJECT_ROOT / "data" / "processed" if PROJECT_ROOT else None
+HAS_PROCESSED_DATA = bool(
+    DATA_DIR
+    and (DATA_DIR / "collisions_clean.parquet").exists()
+    and (DATA_DIR / "vehicles_clean.parquet").exists()
+)
+
+# The fitted pipeline serialises functions from src/06_split_preprocess/preprocess.py.
+# Add the project modelling folders before joblib loads the artifact.
+SOURCE_DIRS = []
+if PROJECT_ROOT is not None:
+    SOURCE_DIRS = [
+        PROJECT_ROOT / "src" / "06_split_preprocess",
+        PROJECT_ROOT / "src" / "05_feature_selection_engineering",
+    ]
+for source_dir in SOURCE_DIRS:
+    if source_dir.exists() and str(source_dir) not in sys.path:
+        sys.path.insert(0, str(source_dir))
 
 
 @st.cache_resource(show_spinner=False)
@@ -568,7 +603,7 @@ if model_available():
           <b>Model:</b> {ARTIFACT.get('model_name', 'XGBoost')}<br>
           <b>Operating threshold:</b> {model_threshold():.1%}<br>
           <b>Base severe rate:</b> {base_rate():.1%}<br>
-          <b>Data:</b> {'available' if PROJECT_ROOT else 'not found'}
+          <b>Data:</b> {'available' if HAS_PROCESSED_DATA else 'not found'}
         </div>
         """,
         unsafe_allow_html=True,
@@ -1122,7 +1157,7 @@ elif page == "Model performance":
 
         @st.cache_data(show_spinner="Building test predictions…")
         def test_predictions():
-            if PROJECT_ROOT is None:
+            if PROJECT_ROOT is None or not HAS_PROCESSED_DATA:
                 return None
             collisions = pd.read_parquet(DATA_DIR / "collisions_clean.parquet")
             vehicles = pd.read_parquet(DATA_DIR / "vehicles_clean.parquet")

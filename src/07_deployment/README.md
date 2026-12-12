@@ -1,8 +1,8 @@
 # Accident Severity Risk — Streamlit deployment
 
 Streamlit deployment for the STATS19 accident-severity model. The app lives in
-`src/07_deployment/` and currently exists as **untracked** files: no Git add,
-commit, or push has been performed.
+`src/07_deployment/` and reuses the project's shared modelling code instead of
+keeping duplicate copies.
 
 ## What is included
 
@@ -10,16 +10,23 @@ commit, or push has been performed.
 |---|---|
 | `app.py` | Streamlit application (risk checker, batch scoring, performance, insights) |
 | `artifacts/best_model.joblib` | Fitted scikit-learn + XGBoost pipeline |
-| `preprocess.py` | Pickle dependency of the fitted pipeline |
-| `feature_engineering_module.py` | Builds the chronological test set for the performance charts |
-| `split.py` | Chronological train / validation / test split |
 | `requirements.txt` | Deployment dependencies with pinned versions |
 | `.streamlit/config.toml` | Theme and server defaults |
 | `run.bat` | One-click launcher (avoids PowerShell execution-policy blocks) |
 | `run.ps1` | Launcher that reuses a local or repository virtual environment |
 
-The app walks up from `app.py` to find the repository root, so it does not
-depend on the terminal's working directory. You can override the detected root:
+The app imports the modelling code directly from the project:
+
+- `src/05_feature_selection_engineering/feature_engineering_module.py`
+- `src/06_split_preprocess/split.py`
+- `src/06_split_preprocess/preprocess.py`
+
+Deploy the full repository (or at least keep those two source folders next to
+`src/07_deployment`), because the fitted pipeline needs the project's
+`preprocess.py` when it is unpickled.
+
+It walks up from `app.py` to find the repository root, so it does not depend on
+the terminal's working directory. You can override the detected root:
 
 ```powershell
 $env:ACCIDENT_PROJECT_ROOT = "E:\Programming\Rowad Masr Data Science\Final project\repo"
