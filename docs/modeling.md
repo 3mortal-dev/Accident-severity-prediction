@@ -46,13 +46,25 @@ For Logistic Regression:
 For XGBoost, LightGBM, and Random Forest:
 
 - numeric and boolean: cast to `float64`;
-- categorical: ordinal encoding with unknown and missing values mapped to `-1`.
+- categorical: canonical string conversion, then ordinal encoding with unknown and
+  missing values mapped to `-1`.
 
 Trees can handle `NaN` natively, so the tree preprocessor does not impute. The SMOTE
 variants add a median imputer before SMOTE because SMOTE requires zero missing values.
 
 Both preprocessors call `_resolve_columns(X)` and raise if any column is unregistered.
 See [features_and_leakage.md](features_and_leakage.md#the-strict-column-guard).
+
+### Encoding stability
+
+STATS19 codes arrive with different dtypes: the training table stores many codes as
+`float64` (`3.0`) because of missing values, while forms and uploaded CSVs usually
+supply `3` or `"3"`. `_to_str_array` canonicalises integral numbers to plain int
+strings (`"3"`) before encoding, so all three representations map to the same category.
+Without this, the fitted `OrdinalEncoder` would treat `"3"` as an unseen value and
+silently replace it with `-1`, wiping out most categorical signal at serving time.
+Re-export artifacts after changing category handling, and keep the canonical form
+(`"3"`, never `"3.0"`) in `OrdinalEncoder.categories_`.
 
 ## Models tested
 
@@ -197,6 +209,11 @@ artifact["pipeline"]     # fitted sklearn Pipeline
 To score new rows, pass a DataFrame with exactly those feature columns to
 `artifact["pipeline"].predict_proba(X)[:, 1]` and compare against
 `artifact["threshold"]`.
+
+The saved `OrdinalEncoder.categories_` use canonical int strings (`"3"`, not `"3.0"`),
+matching the behaviour of `_to_str_array`. If the model is retrained or re-exported,
+verify that numeric categories are still canonical and that int-, float-, and
+string-coded rows receive identical predictions.
 
 ## Reproducing the experiments
 

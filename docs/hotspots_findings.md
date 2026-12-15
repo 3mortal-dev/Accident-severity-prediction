@@ -91,8 +91,10 @@ same corridors appear.
 ### Caveats
 
 1. Vehicle-km measures **motor traffic only**. Central London's excess is largely
-   pedestrian and cyclist exposure, which vehicle-km cannot express — the London
-   ranking is therefore a **floor**, not an overstatement.
+   pedestrian and cyclist exposure, which vehicle-km cannot express. Because pedestrian
+   and cyclist crashes are counted in the numerator but walking and cycling distance is
+   not in the denominator, the per-vehicle-km rate is **inflated** — an overstatement,
+   not a floor.
 2. The denominator is a **modelled authority-level estimate**; it cannot be pushed
    to the 0.01° grid because AADF count points cover the major network only
    (all 4,393 minor-road points lack link lengths).
