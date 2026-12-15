@@ -108,11 +108,12 @@ def bullets(slide, x, y, w, h, items, size=18, space_after=10, bullet_color=TEAL
     return box
 
 
-def header(slide, kicker, title, number):
+def header(slide, kicker, title, number=None):
     rect(slide, 0.55, 0.50, 0.07, 1.12, TEAL)
     text(slide, 0.80, 0.42, 11.9, 0.30, kicker.upper(), size=12, bold=True, color=TEAL)
     text(slide, 0.80, 0.72, 11.9, 0.95, title, size=30, bold=True, color=NAVY)
-    footer(slide, number)
+    # Use the actual slide position so inserted slides never break the numbering.
+    footer(slide, len(prs.slides))
 
 
 def footer(slide, number):
@@ -207,10 +208,11 @@ text(s, 0.85, 1.85, 11.4, 1.5,
 text(s, 0.85, 3.55, 10.8, 0.9,
      "Ranking severe collisions from UK STATS19 2025 data",
      size=21, color=TEAL)
-text(s, 0.85, 4.55, 10.8, 0.5,
-     "Ammar  ·  Abdelrahman Walid Elmarsafawy  ·  Jana Mahmoud  ·  Abdelrhman  ·  Sara Mahmoud",
-     size=13, color=RGBColor(0xC9, 0xD4, 0xDE))
-text(s, 0.85, 5.05, 10.8, 0.4, "Graduation project  ·  December 2026",
+text(s, 0.85, 4.45, 11.4, 0.62,
+     "Ammar (@3mortal)  ·  Abdelrahman Walid Elmarsafawy (@abdelrahman390)\n"
+     "Jana Mahmoud (@Jana-Badr)  ·  Abdelrhman (@abdelrhman8707)  ·  Sara Mahmoud (@sarahmahmoudmohamed485-lab)",
+     size=10.5, color=RGBColor(0xC9, 0xD4, 0xDE), spacing=1.15)
+text(s, 0.85, 5.15, 10.8, 0.4, "Graduation project  ·  December 2026",
      size=13, color=RGBColor(0x9F, 0xB0, 0xBF))
 
 chips = [("101,525", "collisions"), ("33", "features"), ("1.57×", "lift over base rate")]
@@ -239,7 +241,7 @@ text(s, 0.90, 4.18, 4.05, 0.9, "of collisions are\nfatal or serious", size=18,
      color=NAVY, spacing=1.05)
 bullets(s, 4.75, 2.05, 7.7, 4.4, [
     "26,644 of 101,525 collisions are severe — 74% are only slight.",
-    "Predicting “slight” every time already scores 74.3% accuracy.",
+    "Predicting “slight” every time already scores 73.8% accuracy.",
     "Road-safety teams cannot investigate everything, so they need a ranked shortlist.",
     "Accuracy rewards the wrong behaviour. Ranking quality is what matters.",
 ], size=18, space_after=14)
@@ -258,13 +260,14 @@ card(s, 0.75, 1.95, 5.85, 4.55, "What it is", [
     "Scores an already-reported collision",
     "Uses report-time road, time, and vehicle features",
     "Evaluated on a chronological holdout",
-], accent=TEAL, fill=PALE_TEAL)
+    "Shipped as a Streamlit decision-support demo",
+], accent=TEAL, fill=PALE_TEAL, size=14)
 card(s, 6.85, 1.95, 5.85, 4.55, "What it is not", [
     "Real-time crash prediction",
     "A causal model",
     "A casualty-level model",
-    "Deployed in production — yet",
-], accent=GRAY, fill=LIGHT)
+    "Not yet deployed to production",
+], accent=GRAY, fill=LIGHT, size=14)
 notes(s, """
 Draw the boundary clearly. The model scores a collision that has already happened,
 from features known at report time. It does not forecast where a crash will occur,
@@ -304,7 +307,7 @@ text(s, 1.10, 5.68, 11.15, 0.7,
      "Severe = fatal + serious: 1,453 fatal, 25,191 serious, 74,881 slight.",
      size=17, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
 text(s, 0.90, 6.62, 11.5, 0.3,
-     "Predicting “slight” for every collision would already score 74.3% accuracy.",
+     "Predicting “slight” for every collision would already score 73.8% accuracy.",
      size=12, color=GRAY, italic=True)
 notes(s, """
 This is the slide that sets up the accuracy paradox. The bar is deliberately simple:
@@ -378,9 +381,9 @@ and people but kept the casualty table out of the model. Each task had an owner 
 
 # ---------------------------------------------------------------- 9. hotspots
 s = add_slide()
-header(s, "Spatial analysis", "Nine hotspots survive the persistence check", 9)
+header(s, "Spatial analysis", "Nine named hotspots survive the persistence check", 9)
 image(s, "hotspot_named.png", 0.42, 1.72, 6.15, 4.35,
-      caption="Severe crashes and severe rate for the nine areas that survive.")
+      caption="Nine named areas; 25 grid cells pass the persistence check.")
 image(s, "hotspot_persistence.png", 6.78, 1.72, 6.15, 4.35,
       caption="Each dot is a 0.01° cell with ≥10 crashes in each half-year.")
 rect(s, 0.75, 6.30, 11.85, 0.58, PALE_TEAL,
@@ -389,9 +392,10 @@ text(s, 0.98, 6.38, 11.4, 0.42,
      "DBSCAN (300 m) finds 21 clusters; its five largest hold 138 severe crashes and agree with the grid (ARI 0.67).",
      size=12, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
 notes(s, """
-Two results in one slide. Left: the nine areas that survive the half-year persistence
-check, with counts and rates. Right: the proof. Each dot is a grid cell with at least ten
-crashes in each half; the amber dots are top-20% on severe count in both halves. Spearman
+Two results in one slide. Left: nine named hotspots selected from the half-year
+persistence check, with counts and rates. Right: the proof. Each dot is a grid cell with at
+least ten crashes in each half; 25 cells are top-20% on severe count in both halves and the
+amber dots show them. Spearman
 is +0.35 for severe count and +0.63 for total crashes — real but not deterministic. DBSCAN
 at 300 m agrees with the grid (adjusted Rand index 0.67) but chains along corridors, so we
 keep the grid as the reporting unit. Note that Central Westminster is a volume hotspot:
@@ -409,9 +413,11 @@ card(s, 7.20, 1.85, 5.55, 4.35, "Two different questions", [
     "Twice the traffic brings about 1.7× the severe crashes (log-log elasticity 0.74).",
     "Reranking by force-standardised severity leaves the top 12 unchanged (ρ = 0.91).",
 ], accent=AMBER, fill=PALE_AMBER, size=11.5)
-text(s, 0.78, 6.52, 11.8, 0.40,
-     "Caveat: vehicle-km counts motor traffic only. Central London's walking and cycling exposure makes its rate a floor, not an overstatement.",
-     size=11, color=GRAY, italic=True)
+text(s, 0.78, 6.42, 11.8, 0.55,
+     "Caveat: vehicle-km counts motor traffic only. Pedestrian and cyclist crashes are in the "
+     "numerator, but walking and cycling distance is not in the denominator — so central "
+     "London's rate is inflated, an overstatement rather than a floor.",
+     size=10.5, color=GRAY, italic=True, spacing=1.05)
 notes(s, """
 This is the slide that stops the audience reading raw counts as risk. Kent, Lancashire and
 Essex top the severe-crash count because they carry huge traffic volumes. Once you divide by
@@ -419,7 +425,7 @@ vehicle-km, the order inverts: the City of London is 926 per billion against a G
 77. The elasticity is 0.74, so exposure matters but does not explain everything. The
 force-standardised check (rho 0.91) rules out the idea that London just codes severity more
 harshly. Be explicit about the limitation: vehicle-km misses pedestrian and cyclist exposure,
-so the central London number is conservative.
+so the central London rate is inflated, not conservative.
 """)
 
 # ---------------------------------------------------------------- 11. leakage
@@ -517,6 +523,26 @@ model catches 77% of severe collisions with 33% precision. Say “modest but rea
 do not oversell a 0.40 PR-AUC.
 """)
 
+# ---------------------------------------------------------------- 13b. what the model learned
+s = add_slide()
+header(s, "Model interpretation", "What the model learned", 0)
+image(s, "feature_importance.png", 0.45, 1.68, 7.35, 4.72,
+      caption="Permutation importance · 8,000 validation rows, 5 repeats · PR-AUC drop when shuffled.")
+card(s, 8.02, 1.82, 4.75, 4.42, "What drives the score", [
+    "Motorcycle involvement is the strongest signal: shuffling it costs 0.078 PR-AUC.",
+    "More vehicles and pedal cycles follow — crash scale matters.",
+    "Location, junction, and speed add signal, but less than vehicle type.",
+    "Association, not causation: these flags describe the collision, not its cause.",
+], accent=AMBER, fill=PALE_AMBER, size=12.5)
+notes(s, """
+This is the “what did it learn?” slide. The top three features are all vehicle-presence
+flags: motorcycle, number of vehicles, and pedal cycle. That is a road-safety story, not a
+black box: motorcycle and cycle involvement are strong severity markers, and multi-vehicle
+crashes are more severe on average. Location, junction detail, and speed limit matter, but
+less. Stress the caveat: permutation importance is association, not causation, and it is
+measured on validation PR-AUC.
+""")
+
 # ---------------------------------------------------------------- 14. accuracy paradox
 s = add_slide()
 header(s, "The accuracy paradox", "Why the model reports 53%, not 74%", 16)
@@ -558,19 +584,52 @@ only 4% and catches 9%. The right choice depends on the cost of a missed severe 
 versus the cost of a false alarm. The confusion matrix is at the selected threshold.
 """)
 
-# ---------------------------------------------------------------- 16. contributions
+# ---------------------------------------------------------------- 16. decision-support app
 s = add_slide()
-header(s, "Team", "Every area had an owner", 18)
-image(s, "contributions.png", 0.60, 1.70, 12.1, 3.85)
-bullets(s, 0.90, 5.75, 11.6, 1.2, [
-    "5 contributors · 100+ meaningful commits · 24 pull requests (23 merged) · 12 issues.",
-    "Ammar: infrastructure, features, split, modelling, docs.  Abdelrahman: merging/decoding, casualty cleaning, EDA Task 1.",
-    "Jana: vehicle cleaning, EDA Task 2.  Abdelrhman: casualty batch 2, EDA Task 3.  Sara: EDA Task 4.",
-], size=12.5, space_after=4)
+header(s, "Decision support", "A working Streamlit demo", 0)
+image(s, "app_screenshot.png", 0.45, 1.65, 7.55, 4.75)
+card(s, 8.20, 1.80, 4.55, 4.55, "What it does", [
+    "Risk checker: one collision → probability and threshold decision.",
+    "Batch scoring: CSV upload → scored table, map, and download.",
+    "Performance and insights: live PR/ROC curves and 2025 severity patterns.",
+    "Reuses the same preprocessing and saved pipeline.",
+], accent=TEAL, fill=PALE_TEAL, size=11.5)
+text(s, 0.78, 6.55, 11.8, 0.3,
+     "Local decision-support demo · not a production deployment",
+     size=10, color=GRAY, italic=True)
+notes(s, """
+This is the shipped artefact, not a mock-up. The app has four pages: a single-record risk
+checker, batch CSV scoring with a downloadable result table and map, live model-performance
+curves, and 2025 data insights. It imports the same preprocessing module and saved pipeline
+as the notebook, so there is no duplicate scoring logic. Be clear that it is a local
+decision-support demo, not a production deployment.
+""")
+
+# ---------------------------------------------------------------- 17. contributions
+s = add_slide()
+header(s, "Team", "Every area had an owner", 0)
+table(s, [
+    ["Contributor", "Primary ownership", "Evidence"],
+    ["Ammar", "Data preparation, cleaning infrastructure, features, split/preprocess, modelling, docs",
+     "Repo owner and maintainer; modelling notebook; CI"],
+    ["Abdelrahman Walid Elmarsafawy", "Merging/decoding, casualty cleaning, EDA Task 1",
+     "PRs #1, #8–#10, #27, #32, #35; reviewer/merger"],
+    ["Jana Mahmoud", "Vehicle decoding/cleaning, EDA Task 2",
+     "PRs #2, #18, #34"],
+    ["Abdelrhman", "Casualty cleaning (batch 2), EDA Task 3",
+     "PRs #24, #30, #36"],
+    ["Sara Mahmoud", "EDA Task 4, vehicle-cleaning review",
+     "PR #33; review of PR #31"],
+], 0.75, 1.78, 11.85, [0.23, 0.47, 0.30], row_h=0.72, font_size=11.5)
+text(s, 0.80, 6.35, 11.7, 0.5,
+     "5 contributors · 102 meaningful commits · 24 pull requests (23 merged) · 12 issues. "
+     "Full evidence: docs/contributions.md.",
+     size=11, color=GRAY, italic=True)
 notes(s, """
 Keep this brief — one slide, not a credits reel. The point is coverage: every part of
-the pipeline had an owner, and the work went through pull requests and review. The
-full evidence-based breakdown is in docs/contributions.md if the committee wants it.
+the pipeline had an owner, and the work went through pull requests and review. The table
+shows ownership and evidence, not a commit scoreboard. The full evidence-based breakdown
+is in docs/contributions.md if the committee wants it.
 """)
 
 # ---------------------------------------------------------------- 17. limitations
@@ -580,23 +639,25 @@ card(s, 0.75, 1.90, 5.85, 4.55, "Limitations", [
     "One chronological holdout — no uncertainty band.",
     "Probabilities are ranks, not calibrated risks.",
     "Static report-time features only.",
-    "Temporal drift: test months are later than train.",
+    "Seasonal drift: Nov–Dec is darker and wetter than Jan–Aug training (52% vs 22% dark; 28% vs 10% adverse weather).",
     "Hotspot analysis is partial.",
     "No causal claims: importance is association.",
-], accent=RED, fill=RGBColor(0xF7, 0xE9, 0xE7), size=14)
+], accent=RED, fill=RGBColor(0xF7, 0xE9, 0xE7), size=13.5)
 card(s, 6.85, 1.90, 5.85, 4.55, "Next steps", [
     "Hyperparameter search on validation only.",
     "Probability calibration (isotonic or Platt).",
-    "Commit the hotspot notebook and maps.",
-    "Dashboard / API around the saved pipeline.",
-    "Automated tests in CI.",
+    "Publish the hotspot maps and notebook outputs.",
+    "Deploy and harden the Streamlit app.",
+    "Wire the new tests into CI.",
     "A reproducible training command, not only a notebook.",
-], accent=TEAL, fill=PALE_TEAL, size=14)
+], accent=TEAL, fill=PALE_TEAL, size=13.5)
 notes(s, """
 Honesty scores points. Say plainly that this is one holdout, not cross-validation;
-that the probabilities rank rows but are not calibrated risks; and that the hotspot
-work is not finished. Then give a concrete, prioritised next-step list. Do not
-apologise for the result — frame it as the next milestone.
+that the probabilities rank rows but are not calibrated risks; and that the hotspot work
+is not finished. The seasonal-drift point is concrete: 52% of test collisions are in dark
+conditions versus 22% in training, and 28% have adverse weather versus 10%. That is a
+large shift and helps explain why PR-AUC falls from 0.429 to 0.402. Then give a concrete,
+prioritised next-step list. Do not apologise for the result — frame it as the next milestone.
 """)
 
 # ---------------------------------------------------------------- 20. takeaway
@@ -638,24 +699,30 @@ bullets(s, 8.60, 2.05, 4.0, 3.8, [
     "Test rows: 17,593; severe: 4,516.",
     "Operating point: 77.4% recall, 32.7% precision.",
 ], size=13.5, space_after=10)
+text(s, 8.60, 5.95, 4.0, 0.65,
+     "Deck numbers use the repository artifact (t = 0.2225). The Streamlit demo uses a "
+     "redeployed copy (t = 0.2181); metrics differ in the fourth decimal.",
+     size=9, color=GRAY, italic=True, spacing=1.05)
 notes(s, """
 Reference slide. Keep it in the appendix and jump to it only if someone asks for the
 exact validation-versus-test numbers. Every value here is traceable to
 models/experiment_results.csv, models/test_results.csv, and docs/evaluation.md.
+The deployed app uses a separately re-exported copy of the same pipeline, so its
+threshold (0.2181) and fourth-decimal metrics differ slightly; say so if asked.
 """)
 
 # ---------------------------------------------------------------- 20. Q&A
 s = add_slide()
 header(s, "Appendix", "Anticipated questions", 22)
 qa_left = [
-    ("Is 53% accuracy bad?", "It is below the 74% majority by design. Ranking quality is PR-AUC 0.402 vs 0.257."),
+    ("Is 53% accuracy bad?", "It is below the test majority (74.3%) by design. Ranking quality is PR-AUC 0.402 vs 0.257."),
     ("Why not a random split?", "It leaks near-duplicate roads and periods; we score future collisions."),
     ("Can it predict crashes?", "No — it scores an already-reported collision, not a future event."),
 ]
 qa_right = [
     ("Why XGBoost?", "Best validation PR-AUC, but the top three variants are statistically tied."),
     ("What about leakage?", "Target relatives and post-crash fields removed; a strict guard fails loudly."),
-    ("What is next?", "Hyperparameter search, calibration, hotspot notebook, dashboard/API."),
+    ("What is next?", "Hyperparameter search, calibration, hotspot maps, and a hardened Streamlit app."),
 ]
 for col, qas in enumerate([qa_left, qa_right]):
     x = 0.80 + col * 6.05
