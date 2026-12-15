@@ -22,7 +22,7 @@ ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "src").exists()
 sys.path.append(str(ROOT / "src" / "06_split_preprocess"))
 sys.path.append(str(ROOT / "src" / "05_feature_selection_engineering"))
 
-from split import blocked_month_cv, DEFAULT_VAL_END
+from split import time_series_cv_split
 from preprocess import linear_preprocessor
 from feature_engineering_module import select_top_features
 
@@ -184,20 +184,13 @@ def main():
     # Keep datetime for CV split, then select top 10 features
     datetime_col = X["datetime"].copy()
     X = select_top_features(X)
-    X["datetime"] = datetime_col  # add back for blocked_month_cv
+    X["datetime"] = datetime_col  # add back for time_series_cv_split
     print(f"Features after selection: {len(X.columns)} columns (including datetime)")
 
     # ---------------------------------------------------------
     # 2. Set up cross-validation
     # ---------------------------------------------------------
-    # Use only the first 10 months (Jan-Oct); leave Nov-Dec out of CV
-    cv_mask = pd.to_datetime(X["datetime"], errors="coerce") <= pd.Timestamp(DEFAULT_VAL_END)
-    X_cv = X.loc[cv_mask].reset_index(drop=True)
-    y_cv = y.loc[cv_mask].reset_index(drop=True)
-
-    # Blocked-month CV: 5 folds over the first 10 months, each validating
-    # on a different 2-month block and training on the other 8 months
-    folds = list(blocked_month_cv(X_cv, val_months=2))
+    folds = list(time_series_cv_split(X, window_months=10, val_months=2, step_months=2))
 
     records = []
 
@@ -222,10 +215,10 @@ def main():
     random_state = 42
 
     for fold, (train_idx, val_idx) in enumerate(folds, 1):
-        X_tr_full = X_cv.iloc[train_idx]
-        y_tr = y_cv.iloc[train_idx]
-        X_val_full = X_cv.iloc[val_idx]
-        y_val = y_cv.iloc[val_idx]
+        X_tr_full = X.iloc[train_idx]
+        y_tr = y.iloc[train_idx]
+        X_val_full = X.iloc[val_idx]
+        y_val = y.iloc[val_idx]
 
         # Drop datetime before preprocessing
         X_tr = X_tr_full.drop(columns=["datetime"])
@@ -255,8 +248,11 @@ def main():
         # Choose threshold that maximizes F1 on this validation fold
         prec, rec, thresh = precision_recall_curve(y_val, val_probs)
         if len(thresh) > 0:
-            f1s = 2 * prec[:-1] * rec[:-1] / np.clip(prec[:-1] + rec[:-1], 1e-9, None)
-            best_t = float(thresh[int(np.argmax(f1s))])
+            p, r = prec[:-1], rec[:-1]
+            f2s = 5 * p * r / np.clip(4 * p + r, 1e-9, None)
+            best_t = float(thresh[int(np.argmax(f2s))])
+            # f1s = 2 * prec[:-1] * rec[:-1] / np.clip(prec[:-1] + rec[:-1], 1e-9, None)
+            # best_t = float(thresh[int(np.argmax(f1s))])
         else:
             best_t = 0.5
 
