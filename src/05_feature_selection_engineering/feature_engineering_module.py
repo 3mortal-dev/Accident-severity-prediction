@@ -52,6 +52,63 @@ ALWAYS_DROP = {
 }
 
 
+# -------------------------------------------------------------------------
+# Top 10 features for accident severity prediction
+# Selected based on domain knowledge of what predicts severe (fatal/serious)
+# vs slight collisions:
+#   1. speed_limit          - higher speed = more severe outcomes
+#   2. light_conditions     - darkness increases severity
+#   3. road_surface_conditions - wet/icy surfaces increase severity
+#   4. weather_conditions   - rain/fog/snow reduce visibility & braking
+#   5. junction_detail      - junctions are high-conflict locations
+#   6. veh_has_hgv          - heavy goods vehicles increase severity
+#   7. veh_has_motorcycle   - motorcyclists have no protection
+#   8. urban_or_rural_area  - rural roads often have higher severity
+#   9. is_rush_hour         - congestion affects crash types
+#  10. is_night             - night driving = fatigue + reduced visibility
+# -------------------------------------------------------------------------
+TOP_10_FEATURES = [
+    "speed_limit",
+    "light_conditions",
+    "road_surface_conditions",
+    "weather_conditions",
+    "junction_detail",
+    "veh_has_hgv",
+    "veh_has_motorcycle",
+    "urban_or_rural_area",
+    "is_rush_hour",
+    "is_night",
+]
+
+
+def select_top_features(X, feature_list=None):
+    """
+    Return X with only the top feature columns.
+
+    Parameters
+    ----------
+    X : pd.DataFrame
+        Full feature matrix.
+    feature_list : list of str, optional
+        Column names to keep. Defaults to TOP_10_FEATURES.
+
+    Returns
+    -------
+    X_subset : pd.DataFrame
+        X with only the requested feature columns.
+    """
+    if feature_list is None:
+        feature_list = TOP_10_FEATURES
+
+    # Only keep columns that actually exist in X
+    existing = [c for c in feature_list if c in X.columns]
+    missing = [c for c in feature_list if c not in X.columns]
+    if missing:
+        print(f"Warning: these top features are missing from X: {missing}")
+
+    return X[existing].copy()
+
+
 def unmatched_drop_names(df):
     """Drop names that do not match any column in df (catches stale/typo names)."""
     return sorted(ALWAYS_DROP - set(df.columns))
@@ -76,7 +133,12 @@ def add_collision_features(df):
     out["is_dark"] = out["light_conditions"].isin([4, 5, 6, 7])
     out["is_dark_no_lights"] = out["light_conditions"].isin([5, 6])
     out["is_high_speed"] = out["speed_limit"] >= 60
-    out["has_carriageway_hazard"] = out["carriageway_hazards"].notna()
+
+    # carriageway_hazards may not exist in all decoded datasets
+    if "carriageway_hazards" in out.columns:
+        out["has_carriageway_hazard"] = out["carriageway_hazards"].notna()
+    else:
+        out["has_carriageway_hazard"] = False
 
     return out
 

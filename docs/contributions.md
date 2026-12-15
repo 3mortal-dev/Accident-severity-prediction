@@ -107,7 +107,7 @@ tested baseline model.
 - Wrote the leakage audit `1b0a31f` and the feature-engineering module `e867570`.
 - Added the chronological split `47f3c10`, the linear/tree preprocessors `9674ad4`, and
   the sanity-check notebook `cd394bd`.
-- Ran the baseline experiments and wrote the final test evaluation and the accuracy
+- Ran the baseline experiments and wrote the baseline test evaluation and the accuracy
   explanation `41eee54`; saved the winning pipeline `6d3d048`.
 - Added the first hotspot EDA implementation `cf6ae5a`, and completed the full hotspot
   analysis with persistence, DBSCAN, exposure-adjusted rates, and nine named hotspots

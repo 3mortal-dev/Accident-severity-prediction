@@ -9,7 +9,7 @@ keeping duplicate copies.
 | File | Purpose |
 |---|---|
 | `app.py` | Streamlit application (risk checker, batch scoring, performance, insights) |
-| `artifacts/best_model.joblib` | Fitted scikit-learn + XGBoost pipeline |
+| `artifacts/xgboost_model.joblib` | Fitted XGBoost pipeline from `src/models_for_kaggle/04_xgboost.py` |
 | `requirements.txt` | Deployment dependencies with pinned versions |
 | `.streamlit/config.toml` | Theme and server defaults |
 | `run.bat` | One-click launcher (avoids PowerShell execution-policy blocks) |
@@ -33,7 +33,8 @@ $env:ACCIDENT_PROJECT_ROOT = "E:\Programming\Rowad Masr Data Science\Final proje
 ```
 
 The model, single-record scoring, and batch scoring work without the data
-folder. The live test curves and data-insight charts need:
+folder. The model performance page reads the held-out predictions stored in
+the artifact; the data-insight charts need:
 
 - `data/processed/collisions_clean.parquet`
 - `data/processed/vehicles_clean.parquet`
@@ -115,20 +116,36 @@ falls back to the repository `.venv`.
 
 ## Model note
 
-The original `models/best_baseline_pipeline.joblib` stores an XGBoost booster
-that cannot be deserialized by the installed XGBoost runtime
-(`input stream corrupted`). The deployment therefore uses a retrained copy with
-the same chronological split, the same feature engineering, and the same
-XGBoost parameters. Its test metrics reproduce the reported results:
+The deployment uses the XGBoost model defined in
+`src/models_for_kaggle/04_xgboost.py` (Optuna Trial 24 hyperparameters and the
+31 selected features). Run that script to refresh
+`models/xgboost_severity_pipeline.joblib` and
+`src/07_deployment/artifacts/xgboost_model.joblib`:
+
+```powershell
+python src\models_for_kaggle\04_xgboost.py
+```
+
+`models/best_baseline_pipeline.joblib` remains only as a legacy fallback if the
+XGBoost artifact is missing.
+
+The pipeline is fitted on Jan-Oct 2025 and evaluated once on the held-out
+Nov-Dec 2025 test months. Blocked-month CV over Jan-Oct used five folds, each
+validating on a different 2-month block; the operating threshold (0.0992) was
+selected by F2 on the out-of-fold CV predictions. The authoritative CV run is
+`src/08_xgboost_kaggle/04-xgboost.ipynb`:
 
 | Metric | Value |
 |---|---|
-| PR-AUC | 0.402 (base rate 0.257) |
-| ROC-AUC | 0.670 |
-| Recall at saved threshold | 0.787 |
-| Precision at saved threshold | 0.324 |
-| F1 | 0.459 |
-| Accuracy | 0.524 (majority baseline 0.743) |
+| Mean CV PR-AUC | 0.441 |
+| Mean CV ROC-AUC | 0.688 |
+| Mean CV F1 | 0.451 |
+| Test PR-AUC | 0.403 (base rate 0.257) |
+| Test ROC-AUC | 0.667 |
+| Recall at saved threshold (0.099) | 0.938 |
+| Precision at saved threshold | 0.289 |
+| F1 | 0.442 |
+| Accuracy | 0.393 (majority baseline 0.743) |
 
 The model is a **risk ranker**, not a causal model and not a claim that a
 particular input caused a collision. At the saved threshold it is deliberately

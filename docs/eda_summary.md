@@ -72,9 +72,11 @@ The target analysis establishes the number that drives the whole evaluation:
 - **26.2% severe** after combining fatal and serious.
 
 The time analysis looks at monthly volume, day-of-week, and hour-of-day patterns, and
-checks that a chronological split is sensible. The split uses the last two months as the
-test set and the two months before that as validation, so the model is always evaluated
-on a later period than it was trained on. See [modeling.md](modeling.md).
+checks that a chronological split is sensible. The scheme keeps time order: the final
+model uses blocked-month cross-validation over the first ten months (five 2-month
+validation blocks, each trained on the other eight months) and evaluates once on the
+held-out last two months (Nov-Dec 2025), so the model is always evaluated on a later
+period than it was trained on. See [modeling.md](modeling.md).
 
 The notebook is `notebooks/04_eda/eda_time.ipynb` (PR #34). The derived time features are
 documented in [features_and_leakage.md](features_and_leakage.md).

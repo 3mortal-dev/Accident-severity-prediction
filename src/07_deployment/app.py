@@ -144,19 +144,30 @@ for source_dir in SOURCE_DIRS:
 
 @st.cache_resource(show_spinner=False)
 def load_artifact() -> dict:
-    """Load the model artifact from the deployment folder, then the repo."""
-    local = APP_DIR / "artifacts" / "best_model.joblib"
-    if local.exists():
-        return joblib.load(local)
+    """Load the XGBoost artifact, falling back to the legacy baseline."""
+    candidates: list[Path] = []
 
     if PROJECT_ROOT is not None:
-        repo_model = PROJECT_ROOT / "models" / "best_baseline_pipeline.joblib"
-        if repo_model.exists():
-            return joblib.load(repo_model)
+        candidates.append(
+            PROJECT_ROOT / "models" / "xgboost_severity_pipeline.joblib"
+        )
+
+    candidates.append(APP_DIR / "artifacts" / "xgboost_model.joblib")
+    candidates.append(APP_DIR / "artifacts" / "best_model.joblib")
+
+    if PROJECT_ROOT is not None:
+        candidates.append(
+            PROJECT_ROOT / "models" / "best_baseline_pipeline.joblib"
+        )
+
+    for candidate in candidates:
+        if candidate.exists():
+            return joblib.load(candidate)
 
     raise FileNotFoundError(
-        "Model artifact not found. Put best_model.joblib in "
-        f"{APP_DIR / 'artifacts'} or set ACCIDENT_PROJECT_ROOT."
+        "Model artifact not found. Run src/models_for_kaggle/04_xgboost.py "
+        "to build models/xgboost_severity_pipeline.joblib and "
+        f"{APP_DIR / 'artifacts' / 'xgboost_model.joblib'}."
     )
 
 
@@ -483,10 +494,17 @@ def add_derived_features(df: pd.DataFrame) -> pd.DataFrame:
             out[column] = False
         out[column] = out[column].fillna(0).astype(bool)
 
-    if ("number_of_vehicles" not in out.columns or out["number_of_vehicles"].isna().all()) and (
-        "veh_count" in out.columns
-    ):
-        out["number_of_vehicles"] = out["veh_count"]
+    if "number_of_vehicles" not in out.columns or out["number_of_vehicles"].isna().all():
+        if "veh_count" in out.columns:
+            out["number_of_vehicles"] = out["veh_count"]
+
+    if "veh_count" not in out.columns:
+        out["veh_count"] = np.nan
+    out["veh_count"] = pd.to_numeric(out["veh_count"], errors="coerce")
+    if "number_of_vehicles" in out.columns:
+        out["veh_count"] = out["veh_count"].fillna(
+            pd.to_numeric(out["number_of_vehicles"], errors="coerce")
+        )
 
     return out
 
@@ -541,6 +559,7 @@ def prepare_batch(df: pd.DataFrame) -> pd.DataFrame:
 def feature_frame(values: dict) -> pd.DataFrame:
     row = {**values}
     row.setdefault("number_of_vehicles", 1)
+    row.setdefault("veh_count", row["number_of_vehicles"])
     row.setdefault("local_authority_highway_current", DEFAULT_LA)
     df = pd.DataFrame([row])
     df = add_derived_features(df)
@@ -644,8 +663,9 @@ if not model_available():
     st.error("The model could not be loaded.")
     st.code(MODEL_ERROR or "Unknown error")
     st.info(
-        "Expected file: `artifacts/best_model.joblib` next to this app, or the "
-        "repository's `models/best_baseline_pipeline.joblib`."
+        "Expected file: `models/xgboost_severity_pipeline.joblib` or "
+        "`src/07_deployment/artifacts/xgboost_model.joblib`. "
+        "Run `python src/models_for_kaggle/04_xgboost.py` to build it."
     )
     st.stop()
 
@@ -833,20 +853,14 @@ if page == "Risk checker":
                 step=1,
             )
 
-            c1, c2, c3 = st.columns(3)
+            c1, c2 = st.columns(2)
             junction_detail = c1.selectbox(
                 "Junction detail",
                 CATEGORY_CODES["junction_detail"],
                 index=0,
                 format_func=lambda code: CATEGORY_LABELS["junction_detail"][code],
             )
-            junction_control = c2.selectbox(
-                "Junction control",
-                CATEGORY_CODES["junction_control"],
-                index=4,
-                format_func=lambda code: CATEGORY_LABELS["junction_control"][code],
-            )
-            pedestrian_crossing = c3.selectbox(
+            pedestrian_crossing = c2.selectbox(
                 "Pedestrian crossing",
                 CATEGORY_CODES["pedestrian_crossing"],
                 index=0,
@@ -869,7 +883,7 @@ if page == "Risk checker":
                 format_func=lambda code: CATEGORY_LABELS["light_conditions"][code],
             )
 
-            c1, c2, c3 = st.columns(3)
+            c1, c2 = st.columns(2)
             weather_conditions = c1.selectbox(
                 "Weather",
                 CATEGORY_CODES["weather_conditions"],
@@ -881,12 +895,6 @@ if page == "Risk checker":
                 CATEGORY_CODES["road_surface_conditions"],
                 index=0,
                 format_func=lambda code: CATEGORY_LABELS["road_surface_conditions"][code],
-            )
-            special_conditions = c3.selectbox(
-                "Special conditions",
-                CATEGORY_CODES["special_conditions_at_site"],
-                index=1,
-                format_func=lambda code: CATEGORY_LABELS["special_conditions_at_site"][code],
             )
 
             carriageway_hazards = st.selectbox(
@@ -923,14 +931,12 @@ if page == "Risk checker":
             "trunk_road_flag": trunk_road,
             "number_of_vehicles": int(number_of_vehicles),
             "junction_detail": junction_detail,
-            "junction_control": junction_control,
             "pedestrian_crossing": pedestrian_crossing,
             "day_of_week": day_of_week,
             "hour": int(hour),
             "light_conditions": light_conditions,
             "weather_conditions": weather_conditions,
             "road_surface_conditions": road_surface,
-            "special_conditions_at_site": special_conditions,
             "carriageway_hazards": carriageway_hazards,
             "veh_has_cycle": veh_cycle,
             "veh_has_motorcycle": veh_motorcycle,
@@ -984,14 +990,12 @@ elif page == "Batch scoring":
                 "road_type": 6,
                 "speed_limit": 30,
                 "junction_detail": 0,
-                "junction_control": 4,
                 "pedestrian_crossing": 0,
                 "day_of_week": 6,
                 "hour": 17,
                 "light_conditions": 1,
                 "weather_conditions": 1,
                 "road_surface_conditions": 1,
-                "special_conditions_at_site": 0,
                 "carriageway_hazards": np.nan,
                 "urban_or_rural_area": 1,
                 "trunk_road_flag": 2,
@@ -1151,30 +1155,41 @@ elif page == "Model performance":
 
     st.divider()
     st.subheader("Curves on the chronological test split")
-    try:
-        from feature_engineering_module import build_modeling_table
-        from split import split_by_date
+    test_data = None
+    stored_targets = ARTIFACT.get("test_targets")
+    stored_probabilities = ARTIFACT.get("test_probabilities")
+    if stored_targets is not None and stored_probabilities is not None:
+        stored_targets = np.asarray(stored_targets)
+        stored_probabilities = np.asarray(stored_probabilities)
+        if len(stored_targets) > 0:
+            test_data = (stored_targets, stored_probabilities)
 
-        @st.cache_data(show_spinner="Building test predictions…")
-        def test_predictions():
-            if PROJECT_ROOT is None or not HAS_PROCESSED_DATA:
-                return None
-            collisions = pd.read_parquet(DATA_DIR / "collisions_clean.parquet")
-            vehicles = pd.read_parquet(DATA_DIR / "vehicles_clean.parquet")
-            X, y = build_modeling_table(collisions, vehicles, keep_datetime_for_split=True)
-            (_, _), (_, _), (X_test, y_test) = split_by_date(X, y)
-            pipeline = load_artifact()["pipeline"]
-            probabilities = pipeline.predict_proba(X_test)[:, 1]
-            return y_test.to_numpy(), probabilities
+    if test_data is None:
+        try:
+            from feature_engineering_module import build_modeling_table
+            from split import split_by_date
 
-        test_data = test_predictions()
-    except Exception as exc:
-        test_data = None
-        st.info(f"Test curves need the repository's processed tables. ({type(exc).__name__})")
+            @st.cache_data(show_spinner="Building test predictions…")
+            def test_predictions():
+                if PROJECT_ROOT is None or not HAS_PROCESSED_DATA:
+                    return None
+                collisions = pd.read_parquet(DATA_DIR / "collisions_clean.parquet")
+                vehicles = pd.read_parquet(DATA_DIR / "vehicles_clean.parquet")
+                X, y = build_modeling_table(collisions, vehicles, keep_datetime_for_split=True)
+                (_, _), (_, _), (X_test, y_test) = split_by_date(X, y)
+                pipeline = load_artifact()["pipeline"]
+                probabilities = pipeline.predict_proba(X_test)[:, 1]
+                return y_test.to_numpy(), probabilities
+
+            test_data = test_predictions()
+        except Exception as exc:
+            test_data = None
+            st.info(f"Test curves need the repository's processed tables. ({type(exc).__name__})")
 
     if test_data is None:
         st.info(
-            "The processed parquet tables were not found. The saved metrics above "
+            "Held-out predictions were not saved with the model artifact and the "
+            "processed parquet tables were not found. The saved metrics above "
             "are still shown, but live curves are unavailable."
         )
     else:

@@ -1,6 +1,6 @@
 # Why the model's accuracy is low
 
-You may see a headline like **"52% accuracy"** and conclude the model is broken.
+You may see a headline like **"39% accuracy"** and conclude the model is broken.
 It is not. That number is an *artifact of the metric and the threshold*, not a
 measure of model quality. This note explains what is really going on and how to
 report the model correctly.
@@ -25,49 +25,57 @@ point.
 | Model | What it predicts | Accuracy | Recall (severe) |
 |---|---|---|---|
 | Always "slight" | nothing severe | **74.3%** | 0% |
-| Our model @ t = 0.50 | rarely severe | 74.6% | 8.8% |
-| Our model @ t = 0.22 | often severe | **53.3%** | **77.4%** |
+| Our model @ t = 0.50 | rarely severe | 74.6% | 2.6% |
+| Our model @ t = 0.099 | often severe | **39.3%** | **93.8%** |
 
 The first row is the baseline. It looks "better" than our model on accuracy while
 being completely useless. That is the **accuracy paradox**: the metric rewards
 the majority class, not the thing we care about (finding severe crashes).
 
-## What the "52%" actually is
+## What the "39%" actually is
 
-The notebook picks the threshold that maximizes **F1** on the validation months.
-That threshold is about **0.22**, and it flags ~57% of all collisions as severe
-while only ~26% truly are. The result on the held-out test months (Nov–Dec 2025):
+The final model is the Optuna-tuned XGBoost from
+`src/models_for_kaggle/04_xgboost.py` (results reproduced in
+`src/08_xgboost_kaggle/04-xgboost.ipynb`). It is validated with **blocked-month
+cross-validation** over Jan–Oct 2025 (five folds, each validating on a 2-month
+block and training on the other eight months). The threshold is chosen to
+maximise **F2** on the out-of-fold predictions, which gives **0.0992**. The final
+pipeline is refit on Jan–Oct and evaluated once on the held-out test months
+(Nov–Dec 2025):
 
 | Metric | Value |
 |---|---|
-| PR-AUC | **0.402** (base rate 0.257 → **1.57× lift**) |
-| ROC-AUC | **0.669** |
-| Precision at t ≈ 0.22 | 0.327 |
-| Recall at t ≈ 0.22 | **0.774** |
-| F1 at t ≈ 0.22 | 0.459 |
-| Accuracy at t ≈ 0.22 | **0.533** |
-| Majority-class accuracy | 0.743 |
+| Mean CV PR-AUC (5 folds) | **0.4412** |
+| Mean CV ROC-AUC (5 folds) | **0.6883** |
+| Held-out PR-AUC | **0.4032** (base rate 0.2567 → **1.57× lift**) |
+| ROC-AUC | **0.6666** |
+| Precision at t ≈ 0.099 | 0.2895 |
+| Recall at t ≈ 0.099 | **0.9380** |
+| F1 at t ≈ 0.099 | 0.4424 |
+| Accuracy at t ≈ 0.099 | **0.3931** |
+| Majority-class accuracy | 0.7433 |
 
-So 53% accuracy is what the recall-oriented threshold produces. The model is
-catching **77% of severe collisions**; the price is many false alarms, and
-accuracy punishes those false alarms heavily.
+So 39% accuracy is what the recall-oriented threshold produces. The model is
+catching **94% of severe collisions**; the price is many false alarms (it flags
+about 83% of all collisions), and accuracy punishes those false alarms heavily.
 
 ## The threshold trade-off (test set)
 
 | Threshold | % flagged | Precision | Recall | F1 | Accuracy |
 |---|---|---|---|---|---|
-| 0.20 | 67.3% | 0.316 | 0.828 | 0.457 | 0.495 |
-| 0.25 | 51.6% | 0.342 | 0.688 | 0.457 | 0.580 |
-| 0.30 | 34.0% | 0.384 | 0.508 | 0.437 | 0.664 |
-| 0.35 | 20.7% | 0.427 | 0.344 | 0.381 | 0.713 |
-| 0.40 | 12.1% | 0.461 | 0.218 | 0.296 | 0.734 |
-| 0.50 | 4.2% | 0.536 | 0.088 | 0.151 | 0.746 |
+| 0.10 | 82.8% | 0.291 | 0.937 | 0.444 | 0.396 |
+| 0.15 | 61.6% | 0.325 | 0.779 | 0.458 | 0.528 |
+| 0.20 | 39.7% | 0.366 | 0.566 | 0.445 | 0.637 |
+| 0.25 | 22.2% | 0.414 | 0.358 | 0.384 | 0.705 |
+| 0.30 | 12.4% | 0.470 | 0.228 | 0.307 | 0.736 |
+| 0.40 | 4.0% | 0.554 | 0.087 | 0.150 | 0.748 |
+| 0.50 | 1.1% | 0.631 | 0.026 | 0.050 | 0.746 |
 
 There is no single "best" threshold. Pick one from the goal:
 
-- **Catch as many severe crashes as possible** → lower threshold (0.20–0.25),
+- **Catch as many severe crashes as possible** → lower threshold (0.10–0.15),
   higher recall, lower precision/accuracy.
-- **Balanced** → around 0.30 (≈51% recall, ≈38% precision, ≈66% accuracy).
+- **Balanced** → around 0.25–0.30, moderate recall and precision, higher accuracy.
 - **High precision / low false alarms** → 0.40–0.50, but recall drops sharply.
 
 ## How to report it
@@ -84,19 +92,20 @@ Use the metric that matches the question:
 
 **Say this:**
 
-> The model is a severe-collision risk ranker. On a chronological holdout it
-> achieves PR-AUC **0.402** vs a **0.257** base rate (**1.57× lift**) and
-> ROC-AUC **0.669**. At a recall-oriented threshold it catches **77% of severe
-> collisions at 33% precision**.
+> The model is a severe-collision risk ranker. Across five blocked-month CV folds
+> on Jan–Oct 2025 it reaches a mean PR-AUC of **0.441** (ROC-AUC **0.688**). On the
+> chronological holdout (Nov–Dec 2025) it achieves PR-AUC **0.403** vs a **0.257**
+> base rate (**1.57× lift**) and ROC-AUC **0.667**. At the F2-selected threshold
+> (~0.099) it catches **94% of severe collisions at 29% precision**.
 
 **Do not say this:**
 
-> We made a model with 52% accuracy.
+> We made a model with 39% accuracy.
 
 If you must state accuracy, state the operating point and the baseline in the
 same sentence:
 
-> "Accuracy is 53% at the high-recall threshold — below the 74% majority
+> "Accuracy is 39% at the high-recall threshold — below the 74% majority
 > baseline **by design**, because that threshold trades accuracy for catching
 > severe crashes. The ranking quality is PR-AUC 0.40 vs 0.26 baseline."
 
@@ -110,8 +119,9 @@ precision. Do not oversell it with an accuracy number that hides the trade-off.
 
 ## Where the numbers come from
 
-- Modeling notebook: `notebooks/07_modeling/01_base_line_modeling.ipynb`
-- Experiment results: `models/experiment_results.csv`
-- Final test results: `models/test_results.csv`
-- Split: train = Jan–Aug 2025, validation = Sep–Oct 2025, test = Nov–Dec 2025
-  (chronological, no shuffling)
+- Final model script: `src/models_for_kaggle/04_xgboost.py`
+- Authoritative Kaggle training notebook: `src/08_xgboost_kaggle/04-xgboost.ipynb`
+- CV artifacts: `artifacts/xgboost_cv_results.csv`, `artifacts/xgboost_cv_summary.json`
+- Deployment artifact: `models/xgboost_severity_pipeline.joblib` (stored `test_metrics`)
+- Baseline notebook: `notebooks/07_modeling/01_base_line_modeling.ipynb` (superseded by
+  the final XGBoost pipeline for reported results)

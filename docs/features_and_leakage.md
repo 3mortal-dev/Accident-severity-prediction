@@ -22,19 +22,29 @@ X, y = build_modeling_table(collisions, vehicles, keep_datetime_for_split=True)
   column, and `_label` column.
 - `datetime` is retained only long enough to split the data, then dropped.
 
+**Final model feature set (31):** the deployed Optuna-tuned XGBoost in
+`src/models_for_kaggle/04_xgboost.py` uses the 31 features selected during tuning
+(`artifacts/all_features.json`). It starts from the same report-time fields: it retains
+`veh_count` from the vehicle aggregation, excludes `junction_control`,
+`special_conditions_at_site`, and the raw categorical `carriageway_hazards` (it keeps the
+boolean `has_carriageway_hazard` instead), and therefore has 6 numeric, 13 boolean, and
+12 categorical inputs. The full list is documented in [modeling.md](modeling.md#features).
+
 ## Feature groups
 
-### Numeric (5 used)
+### Numeric (6 used by the final model)
 
 | Feature | Meaning | Why it is kept |
 |---|---|---|
 | `latitude`, `longitude` | Collision location | Spatial risk varies systematically |
 | `speed_limit` | Posted speed limit | Strong proxy for impact energy |
-| `hour` | Hour of day (0–23) | Time-of-day risk |
+| `hour` | Hour of day (0-23) | Time-of-day risk |
 | `number_of_vehicles` | Vehicles involved | Crash scale |
+| `veh_count` | Vehicle rows aggregated per collision | Vehicle-attendance count; included in the final 31-feature model |
 
-`veh_count` is in the numeric whitelist but is dropped from `X` because it is an exact
-copy of `number_of_vehicles`.
+`build_modeling_table` drops `veh_count` because it duplicates `number_of_vehicles` in
+the modelling table. The final XGBoost script builds its own feature matrix from the
+decoded CSVs and keeps both columns, as used during Optuna tuning.
 
 ### Boolean indicators (13)
 
@@ -54,21 +64,23 @@ copy of `number_of_vehicles`.
 | `veh_has_escooter` | Any e-scooter (`escooter_flag == 1`) |
 | `veh_has_towing` | Any towing/articulation (`towing_and_articulation` 1–5) |
 
-### Categorical (15)
+### Categorical (12 used by the final model)
 
-These are kept as codes and encoded by the preprocessor:
+The modelling table contains 15 categorical columns. The final 31-feature model keeps
+these 12 as codes and drops `junction_control`, `special_conditions_at_site`, and raw
+`carriageway_hazards` (replaced by the boolean `has_carriageway_hazard`):
 
 ```text
 day_of_week, first_road_class, second_road_class, road_type,
-junction_detail, junction_control, pedestrian_crossing,
+junction_detail, pedestrian_crossing,
 light_conditions, weather_conditions, road_surface_conditions,
-special_conditions_at_site, carriageway_hazards,
 urban_or_rural_area, trunk_road_flag, local_authority_highway_current
 ```
 
 The linear preprocessor one-hot encodes them (`min_frequency=0.01`,
 `handle_unknown="ignore"`). The tree preprocessor ordinal-encodes them with unknown and
-missing values mapped to `-1`.
+missing values mapped to `-1`; `preprocess.py` normalises category codes to integer-like
+strings (`3.0` → `"3"`) so deployment inputs match training categories.
 
 ## What is deliberately excluded
 
@@ -172,13 +184,13 @@ hour_sin = sin(2π · hour / 24)
 hour_cos = cos(2π · hour / 24)
 ```
 
-They were tested on the same chronological split, with and without them. The effect is
-negligible:
+They were tested on the earlier baseline chronological split (before the final
+Optuna-tuned blocked-month CV model), with and without them. The effect was negligible:
 
 | Model | Split | PR-AUC without | PR-AUC with | ROC-AUC without | ROC-AUC with |
 |---|---|---|---:|---:|---:|---:|
-| XGBoost | Validation | 0.4292 | 0.4290 | 0.6821 | 0.6818 |
-| XGBoost | Test | 0.4020 | 0.4011 | 0.6687 | 0.6687 |
+| XGBoost (baseline) | Validation | 0.4292 | 0.4290 | 0.6821 | 0.6818 |
+| XGBoost (baseline) | Test | 0.4020 | 0.4011 | 0.6687 | 0.6687 |
 | Logistic Regression | Validation | 0.4048 | 0.4054 | 0.6581 | 0.6581 |
 | Logistic Regression | Test | 0.3683 | 0.3685 | 0.6380 | 0.6381 |
 
@@ -196,17 +208,20 @@ guard raises `ValueError: Unhandled feature columns ... ['hour_sin', 'hour_cos']
 
 ## Feature importance
 
-The modelling notebook computes permutation importance on the validation set
+The baseline notebook computes permutation importance on the validation set
 (`scoring="average_precision"`, up to 8,000 rows, 5 repeats). The result is displayed but
-not persisted to a file. If you need it for the report, re-run the relevant notebook
-cell and save the table.
+not persisted to a file. The final 31-feature XGBoost model is documented in
+[modeling.md](modeling.md) and `artifacts/all_features.json`; if importance is needed
+for the report, compute it on the final deployment pipeline and save the table.
 
 ## Rules for changing features
 
-1. Add the feature in `feature_engineering_module.py`.
+1. Add the feature in `feature_engineering_module.py` and/or `FEATURE_COLUMNS` in
+   `src/models_for_kaggle/04_xgboost.py`, depending on which modeling path uses it.
 2. Decide its type and register it in `preprocess.py`.
 3. If it is derived from the target or from post-crash information, **do not add it**.
-4. Re-run the modelling notebook and update
+4. Re-run the final model script (`python src/models_for_kaggle/04_xgboost.py`) and update
    [modeling.md](modeling.md) and [evaluation.md](evaluation.md).
-5. If it changes the experiment results, regenerate `models/experiment_results.csv` and
-   `models/test_results.csv`.
+5. Regenerate the deployment artifacts and any generated analysis outputs that depend on
+   metrics (`artifacts/xgboost_*`, `models/xgboost_severity_pipeline.joblib`,
+   `src/07_deployment/artifacts/xgboost_model.joblib`).
