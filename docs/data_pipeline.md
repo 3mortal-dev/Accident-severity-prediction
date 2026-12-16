@@ -300,7 +300,7 @@ Then open the notebooks in this order:
 4. `notebooks/04_eda/eda_hotspots.ipynb` - spatial hotspot analysis
 5. `notebooks/06_split_preprocess/04_preprocess_check.ipynb` - split/preprocessor checks
 6. `notebooks/07_modeling/01_base_line_modeling.ipynb` - baseline experiments
-7. `src/08_xgboost_kaggle/04-xgboost.ipynb` - authoritative Optuna/XGBoost training run
+7. `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` - authoritative Optuna/XGBoost training run
 
 ## Known issues and pitfalls
 

@@ -39,7 +39,7 @@ alone means little, but 0.403 vs a 0.257 base rate is a **1.57x lift**.
 The final XGBoost (Optuna Trial 24, 31 features) is validated with **blocked-month
 cross-validation** over Jan-Oct 2025: five folds, each validating on a different
 2-month block and training on the other eight months. The authoritative results are in
-`src/08_xgboost_kaggle/04-xgboost.ipynb`:
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`:
 
 | Metric | Mean across 5 folds |
 |---|---:|

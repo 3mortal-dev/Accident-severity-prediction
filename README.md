@@ -57,6 +57,27 @@ The matching notebooks are in `notebooks/01_decoding/`.
 
 Raw source files are saved in `data/raw/`, decoded tables in `data/decoded/`, and clean tables in `data/processed/`.
 
+## Run the EDA dashboard
+
+From the repository root, with the virtual environment active:
+
+```bash
+python src/08_eda_dashboard/app.py
+```
+
+Then open <http://localhost:8504>. The dashboard uses the live processed tables
+when present and falls back to the embedded verified snapshot for any missing
+source.
+
+To preview it in fallback-only mode:
+
+```bash
+EDA_FORCE_FALLBACK=1 python src/08_eda_dashboard/app.py
+```
+
+See [`src/08_eda_dashboard/README.md`](src/08_eda_dashboard/README.md) for
+details and tests.
+
 ## Documentation
 
 The full documentation suite is in [`docs/`](docs/README.md). Start with the
@@ -106,7 +127,7 @@ src/                        Python scripts
   05_feature_selection_engineering/  Build the modelling table + vehicle aggregates
   06_split_preprocess/      Chronological split, blocked-month CV, linear/tree preprocessors
   07_deployment/            Streamlit risk checker, batch scoring, and model performance app
-  08_xgboost_kaggle/         Kaggle notebook with the authoritative Optuna/XGBoost training run
+  09_xgboost_kaggle/         Kaggle notebook with the authoritative Optuna/XGBoost training run
   models_for_kaggle/        Reproducible model scripts (Dummy, LogReg, RF, XGBoost, LightGBM)
 notebooks/                  Jupyter notebooks
   01_decoding/
@@ -114,7 +135,7 @@ notebooks/                  Jupyter notebooks
   03_cleaning/
   04_eda/                   EDA Tasks 1–4 (data quality, time, road/environment, vehicles/people)
   06_split_preprocess/      Split + preprocessor sanity checks
-  07_modeling/              Baseline experiments + blocked-month CV section (superseded by 04-xgboost.ipynb)
+  07_modeling/              Baseline experiments + blocked-month CV section (superseded by xgboost_tuned_model.ipynb)
 docs/                       Documentation suite + detailed logs
 models/                     Saved experiment results, the legacy baseline pipeline, and the deployment XGBoost pipeline
 artifacts/                  Optuna/XGBoost CV outputs and selected hyperparameters
@@ -137,7 +158,7 @@ already scores **~74%**. The model is therefore framed as a severe-collision
 trade-off.
 
 The final model is the **Optuna-tuned XGBoost** in `src/models_for_kaggle/04_xgboost.py`
-(hyperparameters and results from `src/08_xgboost_kaggle/04-xgboost.ipynb`). It uses
+(hyperparameters and results from `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`). It uses
 **31 report-time features** and is validated with **blocked-month cross-validation**
 over Jan–Oct 2025: five folds, each validating on a different 2-month block and
 training on the other eight months. The preprocessor is refit inside every fold.

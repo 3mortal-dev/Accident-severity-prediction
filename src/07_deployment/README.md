@@ -133,7 +133,7 @@ The pipeline is fitted on Jan-Oct 2025 and evaluated once on the held-out
 Nov-Dec 2025 test months. Blocked-month CV over Jan-Oct used five folds, each
 validating on a different 2-month block; the operating threshold (0.0992) was
 selected by F2 on the out-of-fold CV predictions. The authoritative CV run is
-`src/08_xgboost_kaggle/04-xgboost.ipynb`:
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`:
 
 | Metric | Value |
 |---|---|

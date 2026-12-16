@@ -72,9 +72,8 @@ For Logistic Regression baseline experiments:
 For XGBoost, LightGBM, and Random Forest:
 
 - numeric and boolean: cast to `float64`;
-- categorical: ordinal encoding with unknown and missing values mapped to `-1`; category
-  codes are normalised to integer-like strings (`3.0` → `"3"`) so app inputs match the
-  categories seen during training.
+- categorical: canonical string conversion, then ordinal encoding with unknown and
+  missing values mapped to `-1`.
 
 Trees can handle `NaN` natively, so the tree preprocessor does not impute. The SMOTE
 variants in the baseline notebook add a median imputer before SMOTE because SMOTE
@@ -83,27 +82,16 @@ requires zero missing values.
 Both preprocessors call `_resolve_columns(X)` and raise if any column is unregistered.
 See [features_and_leakage.md](features_and_leakage.md#the-strict-column-guard).
 
-## Features
+### Encoding stability
 
-The final deployment model uses **31 report-time features** — the same 31 used during
-Optuna tuning (`artifacts/all_features.json`, `FEATURE_COLUMNS` in
-`src/models_for_kaggle/04_xgboost.py`):
-
-- **6 numeric:** `longitude`, `latitude`, `number_of_vehicles`, `speed_limit`, `hour`,
-  `veh_count`
-- **13 boolean:** `is_weekend`, `is_rush_hour`, `is_night`, `is_dark`,
-  `is_dark_no_lights`, `is_high_speed`, `has_carriageway_hazard`, `veh_has_cycle`,
-  `veh_has_motorcycle`, `veh_has_hgv`, `veh_has_bus`, `veh_has_escooter`,
-  `veh_has_towing`
-- **12 categorical:** `day_of_week`, `local_authority_highway_current`,
-  `first_road_class`, `road_type`, `junction_detail`, `second_road_class`,
-  `pedestrian_crossing`, `light_conditions`, `weather_conditions`,
-  `road_surface_conditions`, `urban_or_rural_area`, `trunk_road_flag`
-
-Relative to the 33-column modelling table, the final model excludes
-`junction_control`, `special_conditions_at_site`, and the raw categorical
-`carriageway_hazards` (it uses the boolean `has_carriageway_hazard` instead), and it
-includes `veh_count`. The deployment form omits the unused inputs accordingly.
+STATS19 codes arrive with different dtypes: the training table stores many codes as
+`float64` (`3.0`) because of missing values, while forms and uploaded CSVs usually
+supply `3` or `"3"`. `_to_str_array` canonicalises integral numbers to plain int
+strings (`"3"`) before encoding, so all three representations map to the same category.
+Without this, the fitted `OrdinalEncoder` would treat `"3"` as an unseen value and
+silently replace it with `-1`, wiping out most categorical signal at serving time.
+Re-export artifacts after changing category handling, and keep the canonical form
+(`"3"`, never `"3.0"`) in `OrdinalEncoder.categories_`.
 
 ## Models tested
 
@@ -125,7 +113,7 @@ the tuned XGBoost pipeline below.
 
 Hyperparameters were tuned with **Optuna** using blocked-month cross-validation (mean
 PR-AUC objective). The authoritative run is
-`src/08_xgboost_kaggle/04-xgboost.ipynb`; the reproducible CPU script is
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`; the reproducible CPU script is
 `src/models_for_kaggle/04_xgboost.py`, which holds the fixed Trial 24 parameters from
 `artifacts/best_xgboost_params.json`:
 
@@ -152,7 +140,7 @@ random_state=42)`.
 
 ## Cross-validation results
 
-The authoritative results are from `src/08_xgboost_kaggle/04-xgboost.ipynb` (5-fold
+The authoritative results are from `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` (5-fold
 blocked-month CV over Jan-Oct 2025):
 
 | Metric | Mean across folds |
@@ -237,7 +225,12 @@ To score new rows, pass a DataFrame with exactly those feature columns to
 `artifact["pipeline"].predict_proba(X)[:, 1]` and compare against
 `artifact["threshold"]`.
 
-## Reproducing the final model
+The saved `OrdinalEncoder.categories_` use canonical int strings (`"3"`, not `"3.0"`),
+matching the behaviour of `_to_str_array`. If the model is retrained or re-exported,
+verify that numeric categories are still canonical and that int-, float-, and
+string-coded rows receive identical predictions.
+
+## Reproducing the experiments
 
 1. Follow [reproducibility.md](reproducibility.md) to build the decoded/clean tables.
 2. Run the deployment model script:
@@ -252,7 +245,7 @@ Jan-Oct, evaluates Nov-Dec, and writes the deployment artifact to both
 `src/07_deployment/artifacts/xgboost_model.joblib`.
 
 3. For the authoritative Kaggle run and notebook outputs, see
-`src/08_xgboost_kaggle/04-xgboost.ipynb` (GPU XGBoost + Optuna).
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` (GPU XGBoost + Optuna).
 
 The script and notebook are deterministic (`random_state=42`) except for library-level
 non-determinism in the tree models and CPU/GPU differences in the last decimal place.

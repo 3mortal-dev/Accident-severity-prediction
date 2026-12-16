@@ -103,7 +103,7 @@ src/
                               Build the modelling table and aggregate vehicles
   06_split_preprocess/        Chronological split, blocked-month CV, linear/tree preprocessors
   07_deployment/              Streamlit app, pinned deployment requirements, model artifact
-  08_xgboost_kaggle/          Authoritative Kaggle notebook with Optuna/XGBoost training
+  09_xgboost_kaggle/          Authoritative Kaggle notebook with Optuna/XGBoost training
   models_for_kaggle/          Reproducible model scripts (Dummy, LogReg, RF, XGBoost, LightGBM)
 notebooks/
   01_decoding/                Decoding walkthroughs
@@ -139,7 +139,7 @@ both the notes and what is actually in the repository.
 | 04 | Feature design and column selection | Done | [leakage_audit_and_feature_selection.md](leakage_audit_and_feature_selection.md) |
 | 05 | Split and preprocessing | Implemented | `src/06_split_preprocess/`, commit `9674ad4`, `47f3c10`, notebook `04_preprocess_check.ipynb` |
 | 06 | Baseline models | Implemented | `notebooks/07_modeling/01_base_line_modeling.ipynb`, commit `41eee54` |
-| 07 | Advanced modelling | Done | Optuna-tuned XGBoost (Trial 24), 31 features, blocked-month CV, F2 threshold; `src/08_xgboost_kaggle/04-xgboost.ipynb`, `src/models_for_kaggle/04_xgboost.py` |
+| 07 | Advanced modelling | Done | Optuna-tuned XGBoost (Trial 24), 31 features, blocked-month CV, F2 threshold; `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`, `src/models_for_kaggle/04_xgboost.py` |
 | 08 | Hotspot analysis | Done | Notebook committed; nine persistent hotspots; exposure rates; DBSCAN comparison |
 | 09 | Dashboard and API | Implemented | Streamlit app in `src/07_deployment/` (risk checker, batch scoring, performance, insights) |
 | 10 | MLOps and deployment | Partial | Reproducible training scripts and saved deployment artifact; no automated model tests or versioning yet |

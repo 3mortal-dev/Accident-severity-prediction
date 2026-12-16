@@ -36,7 +36,7 @@ the majority class, not the thing we care about (finding severe crashes).
 
 The final model is the Optuna-tuned XGBoost from
 `src/models_for_kaggle/04_xgboost.py` (results reproduced in
-`src/08_xgboost_kaggle/04-xgboost.ipynb`). It is validated with **blocked-month
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`). It is validated with **blocked-month
 cross-validation** over Jan–Oct 2025 (five folds, each validating on a 2-month
 block and training on the other eight months). The threshold is chosen to
 maximise **F2** on the out-of-fold predictions, which gives **0.0992**. The final
@@ -120,7 +120,7 @@ precision. Do not oversell it with an accuracy number that hides the trade-off.
 ## Where the numbers come from
 
 - Final model script: `src/models_for_kaggle/04_xgboost.py`
-- Authoritative Kaggle training notebook: `src/08_xgboost_kaggle/04-xgboost.ipynb`
+- Authoritative Kaggle training notebook: `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`
 - CV artifacts: `artifacts/xgboost_cv_results.csv`, `artifacts/xgboost_cv_summary.json`
 - Deployment artifact: `models/xgboost_severity_pipeline.joblib` (stored `test_metrics`)
 - Baseline notebook: `notebooks/07_modeling/01_base_line_modeling.ipynb` (superseded by

@@ -128,7 +128,7 @@ The Task 2-4 notebooks were merged to `main` through PRs #34, #30/#36, and #33. 
 are on an older feature branch, switch to `main` or fetch those PRs first.
 
 The authoritative final training run is the Kaggle notebook
-`src/08_xgboost_kaggle/04-xgboost.ipynb` (GPU XGBoost + Optuna, 31 features,
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` (GPU XGBoost + Optuna, 31 features,
 blocked-month CV). Its reproducible CPU counterpart is
 `src/models_for_kaggle/04_xgboost.py` (step 6).
 

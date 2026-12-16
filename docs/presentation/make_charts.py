@@ -18,6 +18,7 @@ import pandas as pd
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from scipy.stats import spearmanr
 from sklearn.cluster import DBSCAN
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
     adjusted_rand_score,
     confusion_matrix,
@@ -96,6 +97,8 @@ n_total = len(y)
 n_severe = int((y == 1).sum())
 n_slight = int((y == 0).sum())
 base_rate = n_severe / n_total
+test_base_rate = float(y_test.mean())
+val_base_rate = float(y_val.mean())
 
 # ---------------------------------------------------------------- 1. class balance
 fig, ax = plt.subplots(figsize=(11, 3.2))
@@ -151,21 +154,21 @@ ax.set_title("Blocked-month CV: 5 folds over Jan-Oct; Nov-Dec held out",
 fig.savefig(ASSETS / "split_timeline.png")
 plt.close(fig)
 
-# ---------------------------------------------------------------- 3. cross-validation results
-cv = pd.read_csv(ROOT / "artifacts/xgboost_cv_results.csv")
-fig, ax = plt.subplots(figsize=(11, 4.8))
-labels = [f"Fold {int(f)}" for f in cv["fold"]]
-bars = ax.bar(labels, cv["pr_auc"], color=TEAL, width=0.56)
-for b, v, t in zip(bars, cv["pr_auc"], cv["best_thresh"]):
-    ax.text(b.get_x() + b.get_width() / 2, v + 0.006,
-            f"{v:.3f}\nt={t:.3f}", ha="center", va="bottom", fontsize=10, color=NAVY)
-mean_cv = 0.4412
-ax.axhline(mean_cv, color=AMBER, linestyle="--", linewidth=1.8)
-ax.text(4.35, mean_cv + 0.006, f"notebook mean {mean_cv:.3f}", color=AMBER,
-        fontsize=10, ha="right", fontweight="bold")
-ax.set_ylim(0, 0.56)
-ax.set_ylabel("Validation PR-AUC")
-style(ax, "Optuna-tuned XGBoost: PR-AUC across 5 blocked-month folds")
+# ---------------------------------------------------------------- 3. model comparison
+exp = pd.read_csv(ROOT / "models/experiment_results.csv")
+exp = exp.sort_values("val_pr_auc", ascending=True)
+fig, ax = plt.subplots(figsize=(11, 5.2))
+colours = [TEAL if m == "XGBoost (default)" else GRAY for m in exp["model"]]
+bars = ax.barh(exp["model"], exp["val_pr_auc"], color=colours, height=0.62)
+for b, v in zip(bars, exp["val_pr_auc"]):
+    ax.text(v + 0.004, b.get_y() + b.get_height() / 2, f"{v:.3f}",
+            va="center", fontsize=11, color=NAVY)
+ax.axvline(val_base_rate, color=RED, linestyle="--", linewidth=1.4)
+ax.text(val_base_rate + 0.003, len(exp) - 0.4,
+        f"base rate {val_base_rate:.3f}", color=RED, fontsize=10)
+ax.set_xlim(0, 0.49)
+ax.set_xlabel("Validation PR-AUC")
+style(ax, "All four families beat the base rate; XGBoost wins on validation")
 fig.savefig(ASSETS / "model_comparison.png")
 plt.close(fig)
 
@@ -177,7 +180,7 @@ test_base_rate = float(y_test.mean())
 fig, ax = plt.subplots(figsize=(7.2, 5.0))
 ax.plot(rec, prec, color=TEAL, linewidth=3, label=f"XGBoost · PR-AUC {ap:.3f}")
 ax.axhline(test_base_rate, color=RED, linestyle="--", linewidth=1.4,
-           label=f"Base rate {test_base_rate:.3f}")
+           label=f"Test base rate {test_base_rate:.3f}")
 op_prec = float(y_test[test_pred == 1].mean())
 op_rec = float(test_pred[y_test == 1].mean())
 ax.scatter([op_rec], [op_prec], s=120, color=AMBER, edgecolor="white", zorder=5)
@@ -192,6 +195,49 @@ ax.set_ylabel("Precision")
 ax.legend(loc="upper right", frameon=False, fontsize=11)
 style(ax, f"On held-out Nov–Dec, PR-AUC is {ap / test_base_rate:.2f}× the base rate")
 fig.savefig(ASSETS / "pr_curve.png")
+plt.close(fig)
+
+# ---------------------------------------------------------------- 4b. feature importance
+# Same protocol as the modelling notebook: validation set, average precision,
+# up to 8,000 rows, 5 repeats. The result is persisted so the deck is traceable.
+imp_idx = np.random.RandomState(42).choice(
+    len(X_val), size=min(len(X_val), 8000), replace=False
+)
+perm = permutation_importance(
+    pipeline,
+    X_val.iloc[imp_idx],
+    y_val.iloc[imp_idx],
+    scoring="average_precision",
+    n_repeats=5,
+    random_state=42,
+    n_jobs=-1,
+)
+importance = (
+    pd.DataFrame({
+        "feature": X_val.columns,
+        "pr_auc_drop": perm.importances_mean,
+        "pr_auc_drop_std": perm.importances_std,
+    })
+    .sort_values("pr_auc_drop", ascending=False)
+    .reset_index(drop=True)
+)
+importance.to_csv(ASSETS / "feature_importance.csv", index=False)
+
+top = importance.head(10).iloc[::-1]
+fig, ax = plt.subplots(figsize=(8.4, 5.2))
+labels = [f.replace("_", " ") for f in top["feature"]]
+colours = [AMBER if f in set(importance.head(3)["feature"]) else TEAL
+           for f in top["feature"]]
+bars = ax.barh(labels, top["pr_auc_drop"], color=colours, height=0.64,
+               xerr=top["pr_auc_drop_std"], error_kw=dict(ecolor=GRAY, lw=1.1))
+for b, v in zip(bars, top["pr_auc_drop"]):
+    ax.text(v + 0.002, b.get_y() + b.get_height() / 2, f"{v:.3f}",
+            va="center", fontsize=10.5, color=NAVY)
+ax.set_xlim(0, top["pr_auc_drop"].max() * 1.28)
+ax.set_xlabel("Validation PR-AUC drop when shuffled")
+ax.grid(axis="y", visible=False)
+style(ax, "Motorcycle, vehicle count, and cycles matter most")
+fig.savefig(ASSETS / "feature_importance.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 5. threshold trade-off
