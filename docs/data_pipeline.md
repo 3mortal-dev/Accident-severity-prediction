@@ -186,12 +186,15 @@ The function:
    historic duplicates, redundant geography, and all `_label` columns.
 7. Drops `veh_count` when it duplicates `number_of_vehicles`.
 
-The full feature list and the leakage rationale are in
-[features_and_leakage.md](features_and_leakage.md).
+The final deployed model uses 31 report-time features selected during Optuna tuning
+(`artifacts/all_features.json`): it drops `junction_control`, `special_conditions_at_site`,
+and raw `carriageway_hazards`, and includes `veh_count`. The full feature list and the
+leakage rationale are in [features_and_leakage.md](features_and_leakage.md) and
+[modeling.md](modeling.md#features).
 
-## Stage 6 — Split and preprocessing (`src/06_split_preprocess/`)
+## Stage 6 - Split, CV, and preprocessing (`src/06_split_preprocess/`)
 
-`split.py` performs a chronological split with no shuffling:
+`split.py` provides a chronological split with no shuffling:
 
 | Split | Cut-off | Rows | Severe share |
 |---|---|---:|---:|
@@ -201,6 +204,14 @@ The full feature list and the leakage rationale are in
 
 The function asserts that the three date ranges do not overlap, then drops `datetime`
 from the feature matrix.
+
+The final model uses `blocked_month_cv` instead of a single validation block: it filters
+the data to Jan-Oct 2025 (`datetime <= 2025-10-31 23:59:59`, `DEFAULT_VAL_END`) and
+creates **5 folds**, each validating on a different 2-month block while training on the
+other 8 months. The preprocessor is refit on each training fold only. After CV, the
+pipeline is refit on all Jan-Oct rows and evaluated once on the held-out Nov-Dec test
+months. `time_series_cv_split` remains in `split.py` for reference but is no longer used
+by the modelling scripts.
 
 `preprocess.py` provides two scikit-learn preprocessors:
 
@@ -276,16 +287,20 @@ python src/03_cleaning/clean_casualties.py
 python src/02_decoding/decode_collisions.py
 python src/02_decoding/decode_vehicles.py
 python src/02_decoding/decode_casualties.py
+
+# 4. Train the final deployment model (blocked-month CV + held-out test)
+python src/models_for_kaggle/04_xgboost.py
 ```
 
 Then open the notebooks in this order:
 
-1. `notebooks/02_exploration/` — first look at the tables
-2. `notebooks/03_cleaning/` — cleaning walkthroughs
-3. `notebooks/04_eda/eda_data_quality.ipynb` — data-quality EDA
-4. `notebooks/04_eda/eda_hotspots.ipynb` — spatial hotspot analysis
-5. `notebooks/06_split_preprocess/04_preprocess_check.ipynb` — split/preprocessor checks
-6. `notebooks/07_modeling/01_base_line_modeling.ipynb` — experiments and test evaluation
+1. `notebooks/02_exploration/` - first look at the tables
+2. `notebooks/03_cleaning/` - cleaning walkthroughs
+3. `notebooks/04_eda/eda_data_quality.ipynb` - data-quality EDA
+4. `notebooks/04_eda/eda_hotspots.ipynb` - spatial hotspot analysis
+5. `notebooks/06_split_preprocess/04_preprocess_check.ipynb` - split/preprocessor checks
+6. `notebooks/07_modeling/01_base_line_modeling.ipynb` - baseline experiments
+7. `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` - authoritative Optuna/XGBoost training run
 
 ## Known issues and pitfalls
 
@@ -297,11 +312,14 @@ Then open the notebooks in this order:
   `BOOL_COLS`, or `CATEGORICAL_COLS`, or the preprocessor will raise.
 - **Stale drop names.** `ALWAYS_DROP` can contain names that no longer exist.
   `unmatched_drop_names(df)` reports them; use it after schema changes.
-- **`veh_count` is redundant.** It equals `number_of_vehicles`; the modelling table keeps
-  one of them.
-- **sin/cos hour features.** They were tested and found not worth keeping; the two lines
-  in `add_collision_features` are currently commented out. If you enable them, register
-  `hour_sin` and `hour_cos` in `NUMERIC_COLS`. See
+- **`veh_count` is redundant.** It equals `number_of_vehicles`; `build_modeling_table`
+  keeps one of them, while the final XGBoost script includes both (as used during Optuna
+  tuning, 31 features total).
+- **sin/cos hour features.** They were tested on the earlier baseline split and found not
+  worth keeping; the two lines in `add_collision_features` are currently commented out. If
+  you enable them, register `hour_sin` and `hour_cos` in `NUMERIC_COLS`. See
   [features_and_leakage.md](features_and_leakage.md#cyclical-hour-features-sin--cos).
-- **`models/*.csv` are git-ignored.** Regenerate them by running the modelling notebook.
-  `models/best_baseline_pipeline.joblib` is tracked.
+- **Model artifacts are regenerated.** Run `python src/models_for_kaggle/04_xgboost.py`
+  to refresh `models/xgboost_severity_pipeline.joblib` and
+  `src/07_deployment/artifacts/xgboost_model.joblib`. `models/best_baseline_pipeline.joblib`
+  is the legacy baseline fallback; generated experiment CSVs are git-ignored.

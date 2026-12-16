@@ -215,7 +215,7 @@ text(s, 0.85, 4.45, 11.4, 0.62,
 text(s, 0.85, 5.15, 10.8, 0.4, "Graduation project  ·  December 2026",
      size=13, color=RGBColor(0x9F, 0xB0, 0xBF))
 
-chips = [("101,525", "collisions"), ("33", "features"), ("1.57×", "lift over base rate")]
+chips = [("101,525", "collisions"), ("31", "features"), ("1.57×", "lift over base rate")]
 cx = 0.85
 for value, label in chips:
     rect(s, cx, 5.95, 2.55, 0.78, RGBColor(0x16, 0x3A, 0x5C),
@@ -321,7 +321,7 @@ header(s, "Method", "From raw files to a tested model", 6)
 image(s, "pipeline.png", 0.75, 1.95, 11.85, 2.85)
 bullets(s, 0.90, 5.15, 11.6, 1.5, [
     "Cleaning fixes fake nulls and builds the target; no imputation or scaling before the split.",
-    "Decoding adds readable labels; feature engineering turns them into 33 model inputs.",
+    "Decoding adds readable labels; feature engineering turns them into 31 model inputs.",
 ], size=16, space_after=8)
 notes(s, """
 Walk left to right, not through every script. The point is that this is a pipeline,
@@ -455,48 +455,54 @@ drop previously hid a leaked column, so now the pipeline fails loudly.
 
 # ---------------------------------------------------------------- 10. features
 s = add_slide()
-header(s, "Features", "33 features, all known at report time", 12)
+header(s, "Features", "31 features, all known at report time", 12)
 image(s, "feature_groups.png", 0.55, 1.80, 5.9, 4.7)
 bullets(s, 6.55, 1.95, 6.1, 4.4, [
-    "5 numeric: latitude, longitude, speed limit, hour, vehicle count.",
+    "6 numeric: latitude, longitude, speed limit, hour, vehicle counts.",
     "13 boolean: night, rush hour, dark, high speed, vehicle-type flags.",
-    "15 categorical: road class, junction, light, weather, surface, rurality.",
-    "sin/cos hour features were tested — the gain was negligible, so they are off.",
-], size=15.5, space_after=12)
+    "12 categorical: road class, junction, light, weather, surface, rurality.",
+    "Dropped junction_control and special_conditions_at_site; kept veh_count.",
+    "sin/cos hour features were tested - the gain was negligible, so they are off.",
+], size=14.5, space_after=10)
 notes(s, """
-Do not read all 33 names. Group them and give one example per group. The sin/cos
-point is a nice detail if the committee asks about feature engineering: we tried the
-textbook cyclical encoding on the same split and it changed PR-AUC only in the fourth
-decimal, so we kept the simpler representation.
+Do not read all 31 names. Group them and give one example per group. The 31-feature
+set is the one selected during Optuna tuning; it drops junction_control and
+special_conditions_at_site and keeps veh_count. The sin/cos point is a nice detail if
+the committee asks about feature engineering: we tried the textbook cyclical encoding
+on the baseline split and it changed PR-AUC only in the fourth decimal, so we kept the
+simpler representation.
 """)
 
-# ---------------------------------------------------------------- 11. split
+# ---------------------------------------------------------------- 11. validation design
 s = add_slide()
-header(s, "Validation design", "Three time blocks, no shuffling", 13)
-image(s, "split_timeline.png", 0.65, 1.80, 12.05, 3.45)
-bullets(s, 0.90, 5.45, 11.6, 1.4, [
-    "Train Jan–Aug (66,738) · validate Sep–Oct (17,194) · test Nov–Dec (17,593).",
-    "Test is touched once. Model and threshold are chosen on validation only.",
-], size=16, space_after=8)
+header(s, "Validation design", "5 blocked-month folds, then a held-out test", 13)
+image(s, "split_timeline.png", 0.65, 1.70, 12.05, 3.75)
+bullets(s, 0.90, 5.65, 11.6, 1.3, [
+    "Blocked-month CV over Jan–Oct: 5 folds, each validates on a 2-month block and trains on the other 8 months.",
+    "Final pipeline refits on Jan–Oct; Nov–Dec (17,593 rows) is touched once for the final test.",
+], size=14.5, space_after=8)
 notes(s, """
-Explain why not a random split: near-duplicate road segments and adjacent time
-periods would appear in both train and test, inflating the scores. A chronological
-split matches the real use case — score a future collision with a model trained on
-the past. Emphasise that the test months were used exactly once.
+Explain the validation design: five folds over Jan-Oct, each holding out a different
+two-month block, so every month is validated once while the preprocessor is refit per
+fold. This gives a distribution across folds rather than one tiny validation window.
+The Nov-Dec months are never used for CV or tuning; they are used exactly once after
+the threshold is selected by F2 on the out-of-fold predictions. Time order matters
+because near-duplicate road segments and adjacent periods would otherwise inflate scores.
 """)
 
 # ---------------------------------------------------------------- 12. models
 s = add_slide()
-header(s, "Models", "12 experiments across 5 families", 14)
+header(s, "Models", "Optuna tuning across 5 CV folds", 14)
 image(s, "model_comparison.png", 0.65, 1.75, 12.0, 4.35)
 bullets(s, 0.90, 6.20, 11.6, 0.7, [
-    "XGBoost wins by 0.0004 PR-AUC — treat the top three as tied. Every family beats the dummy (0.261).",
-], size=14, space_after=4)
+    "XGBoost Trial 24: 31 features, mean CV PR-AUC 0.441 (ROC-AUC 0.688); threshold chosen by F2 on out-of-fold predictions.",
+], size=13.5, space_after=4)
 notes(s, """
-The comparison is on validation PR-AUC, the primary metric. XGBoost, XGBoost + SMOTE,
-and weighted XGBoost are within four ten-thousandths of each other; do not claim a
-clear winner among them. The meaningful comparison is model versus dummy: about 0.43
-versus 0.26. LightGBM overfits more, with a higher train score but lower validation score.
+Hyperparameters were searched with Optuna using the same blocked-month CV setup;
+Trial 24 won with a mean PR-AUC of 0.4412 on the Kaggle GPU run. The chart shows the
+per-fold PR-AUC values from the local CPU retrain (mean 0.4398, with the notebook mean
+as the dashed line). The final model keeps 31 features and selects its operating
+threshold by F2 on the out-of-fold predictions, not by validation accuracy.
 """)
 
 # ---------------------------------------------------------------- 13. results
@@ -504,11 +510,11 @@ s = add_slide()
 header(s, "Results", "Held-out test: real but modest signal", 15)
 image(s, "pr_curve.png", 0.55, 1.80, 6.95, 4.75)
 cards = [
-    ("0.402", "PR-AUC (base 0.257)", TEAL),
-    ("0.669", "ROC-AUC", NAVY),
+    ("0.403", "PR-AUC (base 0.257)", TEAL),
+    ("0.667", "ROC-AUC", NAVY),
     ("1.57×", "lift over base rate", AMBER),
-    ("77.4%", "recall at t = 0.22", TEAL),
-    ("32.7%", "precision at t = 0.22", GRAY),
+    ("93.8%", "recall at t = 0.099", TEAL),
+    ("29.0%", "precision at t = 0.099", GRAY),
 ]
 cy = 1.90
 for value, label, colour in cards:
@@ -517,10 +523,10 @@ for value, label, colour in cards:
 text(s, 7.85, 6.62, 4.7, 0.3,
      "Test: Nov–Dec 2025 · 17,593 collisions", size=10, color=GRAY, italic=True)
 notes(s, """
-Lead with the ranking numbers, not accuracy. PR-AUC 0.402 against a base rate of
-0.257 is a 1.57-times lift; ROC-AUC is 0.669. At the validation-selected threshold the
-model catches 77% of severe collisions with 33% precision. Say “modest but real” —
-do not oversell a 0.40 PR-AUC.
+Lead with the ranking numbers, not accuracy. PR-AUC 0.403 against a base rate of
+0.257 is a 1.57-times lift; ROC-AUC is 0.667. At the F2-selected threshold the model
+catches 94% of severe collisions with 29% precision. Say "modest but real" - do not
+oversell a 0.40 PR-AUC.
 """)
 
 # ---------------------------------------------------------------- 13b. what the model learned
@@ -545,7 +551,7 @@ measured on validation PR-AUC.
 
 # ---------------------------------------------------------------- 14. accuracy paradox
 s = add_slide()
-header(s, "The accuracy paradox", "Why the model reports 53%, not 74%", 16)
+header(s, "The accuracy paradox", "Why the model reports 39%, not 74%", 16)
 image(s, "threshold_tradeoff.png", 0.60, 1.75, 12.1, 3.55)
 rect(s, 0.85, 5.45, 11.65, 0.78, PALE_AMBER,
      shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
@@ -553,14 +559,14 @@ text(s, 1.10, 5.55, 11.15, 0.58,
      "Accuracy rewards predicting “slight”. Recall rewards finding severe crashes.",
      size=16, bold=True, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
 bullets(s, 0.90, 6.35, 11.6, 0.6, [
-    "At t = 0.22 the model flags 61% of collisions and catches 77% of severe ones; at t = 0.50 recall falls to 8.8%.",
+    "At t = 0.099 the model flags 83% of collisions and catches 94% of severe ones; at t = 0.50 recall falls to 2.6%.",
 ], size=12.5, space_after=2)
 notes(s, """
-This is the most important slide. The threshold was chosen on validation to maximise
-F1, which gives t about 0.22. That flags 61% of collisions and catches 77% of severe
-ones, but accuracy drops to 53%, below the 74% majority baseline. That is deliberate:
-the threshold trades accuracy for recall. At t = 0.50 accuracy looks respectable again,
-but recall collapses to under 9%. Never present 53% as a failure.
+This is the most important slide. The threshold was chosen on out-of-fold predictions
+to maximise F2, which gives t about 0.099. That flags 83% of collisions and catches
+94% of severe ones, but accuracy drops to 39%, below the 74% majority baseline. That is
+deliberate: the threshold trades accuracy for recall. At t = 0.50 accuracy looks
+respectable again, but recall collapses to under 3%. Never present 39% as a failure.
 """)
 
 # ---------------------------------------------------------------- 15. operating point
@@ -573,15 +579,16 @@ for row in numbers["threshold_table"]:
         f"{row['t']:.2f}", pct(row["flagged"]), pct(row["precision"]),
         pct(row["recall"]), pct(row["accuracy"]),
     ])
-table(s, rows, 5.95, 1.95, 6.55, [0.14, 0.18, 0.22, 0.20, 0.26], row_h=0.50, font_size=13)
-text(s, 5.95, 5.45, 6.55, 0.85,
+table(s, rows, 5.95, 1.85, 6.55, [0.14, 0.18, 0.22, 0.20, 0.26], row_h=0.43, font_size=12.5)
+text(s, 5.95, 5.55, 6.55, 0.85,
      "Choose high recall for triage; choose high precision for enforcement. There is no single best threshold.",
      size=12.5, color=GRAY, italic=True)
 notes(s, """
-Use the table to show that the model is not stuck at one operating point. At 0.20 it
-catches 83% of severe collisions but flags two thirds of all rows. At 0.50 it flags
-only 4% and catches 9%. The right choice depends on the cost of a missed severe crash
-versus the cost of a false alarm. The confusion matrix is at the selected threshold.
+Use the table to show that the model is not stuck at one operating point. At 0.10 it
+catches 94% of severe collisions but flags 83% of all rows. At 0.30 it flags 12% and
+catches 23%. At 0.50 it flags 1% and catches 3%. The right choice depends on the cost
+of a missed severe crash versus the cost of a false alarm. The confusion matrix is at
+the F2-selected threshold (0.099).
 """)
 
 # ---------------------------------------------------------------- 16. decision-support app
@@ -636,7 +643,7 @@ is in docs/contributions.md if the committee wants it.
 s = add_slide()
 header(s, "Honest assessment", "Limitations and what we would do next", 19)
 card(s, 0.75, 1.90, 5.85, 4.55, "Limitations", [
-    "One chronological holdout — no uncertainty band.",
+    "Single year of data; one two-month held-out test window.",
     "Probabilities are ranks, not calibrated risks.",
     "Static report-time features only.",
     "Seasonal drift: Nov–Dec is darker and wetter than Jan–Aug training (52% vs 22% dark; 28% vs 10% adverse weather).",
@@ -644,7 +651,6 @@ card(s, 0.75, 1.90, 5.85, 4.55, "Limitations", [
     "No causal claims: importance is association.",
 ], accent=RED, fill=RGBColor(0xF7, 0xE9, 0xE7), size=13.5)
 card(s, 6.85, 1.90, 5.85, 4.55, "Next steps", [
-    "Hyperparameter search on validation only.",
     "Probability calibration (isotonic or Platt).",
     "Publish the hotspot maps and notebook outputs.",
     "Deploy and harden the Streamlit app.",
@@ -667,7 +673,7 @@ rect(s, 0, 0, SW, SH, NAVY)
 rect(s, 0, 0, 0.16, SH, TEAL)
 text(s, 0.85, 1.30, 11.6, 0.4, "TAKEAWAY", size=13, bold=True, color=TEAL)
 text(s, 0.85, 1.85, 11.6, 2.4,
-     "A modest, honest ranker:\n1.57× lift over the base rate,\n77% recall at a deliberate operating point.",
+     "A modest, honest ranker:\n1.57× lift over the base rate,\n94% recall at a deliberate operating point.",
      size=32, bold=True, color=WHITE, spacing=1.08)
 rect(s, 0.85, 4.65, 1.5, 0.06, AMBER)
 text(s, 0.85, 4.95, 11.6, 0.45,
@@ -675,7 +681,7 @@ text(s, 0.85, 4.95, 11.6, 0.45,
      size=16, color=RGBColor(0xC9, 0xD4, 0xDE))
 text(s, 0.85, 5.85, 11.6, 0.8, "Thank you — questions?", size=26, bold=True, color=TEAL)
 notes(s, """
-End on the honest claim: a 1.57-times lift over the base rate and 77% recall at a
+End on the honest claim: a 1.57-times lift over the base rate and 94% recall at a
 recall-oriented operating point. Do not add new numbers in the closing. Pause, then
 invite questions.
 """)
@@ -684,18 +690,19 @@ invite questions.
 s = add_slide()
 header(s, "Appendix", "Numbers you may cite", 21)
 table(s, [
-    ["Metric", "Validation", "Test"],
-    ["PR-AUC", "0.4292", "0.4020"],
-    ["ROC-AUC", "0.6821", "0.6687"],
-    ["Precision", "0.3428", "0.3267"],
-    ["Recall", "0.7853", "0.7737"],
-    ["F1", "0.4772", "0.4594"],
-    ["Accuracy", "0.5506", "0.5325"],
-    ["Majority accuracy", "0.7388", "0.7433"],
+    ["Metric", "Blocked-month CV", "Held-out test"],
+    ["PR-AUC", "0.4412", "0.4032"],
+    ["ROC-AUC", "0.6883", "0.6666"],
+    ["Precision", "0.2972*", "0.2895"],
+    ["Recall", "0.9471*", "0.9380"],
+    ["F1", "0.4512", "0.4424"],
+    ["Accuracy", "0.3967*", "0.3931"],
+    ["Majority accuracy", "-", "0.7433"],
 ], 0.85, 1.95, 7.4, [0.44, 0.28, 0.28], row_h=0.48, font_size=13.5)
-bullets(s, 8.60, 2.05, 4.0, 3.8, [
-    "Base rate: 0.2612 validation, 0.2567 test.",
-    "Threshold: 0.2225, chosen on validation F1.",
+bullets(s, 8.60, 2.05, 4.0, 4.2, [
+    "CV: 5 folds over Jan-Oct; notebook GPU mean PR-AUC/ROC-AUC/F1 shown.",
+    "* CV precision/recall/accuracy from the local CPU artifact retrain.",
+    "Test base rate: 0.2567; threshold: 0.0992 (F2 on OOF predictions).",
     "Test rows: 17,593; severe: 4,516.",
     "Operating point: 77.4% recall, 32.7% precision.",
 ], size=13.5, space_after=10)
@@ -717,10 +724,10 @@ header(s, "Appendix", "Anticipated questions", 22)
 qa_left = [
     ("Is 53% accuracy bad?", "It is below the test majority (74.3%) by design. Ranking quality is PR-AUC 0.402 vs 0.257."),
     ("Why not a random split?", "It leaks near-duplicate roads and periods; we score future collisions."),
-    ("Can it predict crashes?", "No — it scores an already-reported collision, not a future event."),
+    ("Can it predict crashes?", "No - it scores an already-reported collision, not a future event."),
 ]
 qa_right = [
-    ("Why XGBoost?", "Best validation PR-AUC, but the top three variants are statistically tied."),
+    ("Why XGBoost?", "Optuna Trial 24 won blocked-month CV (mean PR-AUC 0.441) with 31 features."),
     ("What about leakage?", "Target relatives and post-crash fields removed; a strict guard fails loudly."),
     ("What is next?", "Hyperparameter search, calibration, hotspot maps, and a hardened Streamlit app."),
 ]

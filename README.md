@@ -9,6 +9,10 @@
 ```bash
 python3 -m venv .venv
 ```
+or
+```bash
+python -m venv .venv
+```
 
 3. Activate it:
 
@@ -34,6 +38,10 @@ source .venv/bin/activate
 
 ```bash
 python -m pip install -r requirements.txt
+```
+And
+```bash
+python -m pip install -r requirements-ml.txt
 ```
 
 5. Run a script while the environment is active:
@@ -81,8 +89,8 @@ The full documentation suite is in [`docs/`](docs/README.md). Start with the
 | [Data pipeline](docs/data_pipeline.md) | Download → clean → decode → EDA → features → split, with row counts |
 | [EDA summary](docs/eda_summary.md) | Data-quality and missingness findings, task ownership |
 | [Features and leakage](docs/features_and_leakage.md) | Feature list, drop rules, leakage audit, sin/cos experiment |
-| [Modeling](docs/modeling.md) | Split, preprocessors, model families, hyperparameters, artifacts |
-| [Evaluation](docs/evaluation.md) | PR-AUC/ROC-AUC framing, test results, threshold trade-off |
+| [Modeling](docs/modeling.md) | Blocked-month CV, preprocessors, Optuna-tuned XGBoost, artifacts |
+| [Evaluation](docs/evaluation.md) | PR-AUC/ROC-AUC framing, CV and test results, threshold trade-off |
 | [Contributions](docs/contributions.md) | Who did what, with commits, PRs, reviews, and issues |
 | [Reproducibility](docs/reproducibility.md) | Environment, exact run order, regeneration, troubleshooting |
 | [Roadmap](docs/roadmap.md) | Completed phases, open issues, next steps |
@@ -117,16 +125,20 @@ src/                        Python scripts
   03_cleaning/              Replace fake nulls, parse dates, build the target
   04_eda/                   EDA column-drop helper
   05_feature_selection_engineering/  Build the modelling table + vehicle aggregates
-  06_split_preprocess/      Chronological split + linear/tree preprocessors
+  06_split_preprocess/      Chronological split, blocked-month CV, linear/tree preprocessors
+  07_deployment/            Streamlit risk checker, batch scoring, and model performance app
+  09_xgboost_kaggle/         Kaggle notebook with the authoritative Optuna/XGBoost training run
+  models_for_kaggle/        Reproducible model scripts (Dummy, LogReg, RF, XGBoost, LightGBM)
 notebooks/                  Jupyter notebooks
   01_decoding/
   02_exploration/
   03_cleaning/
   04_eda/                   EDA Tasks 1–4 (data quality, time, road/environment, vehicles/people)
   06_split_preprocess/      Split + preprocessor sanity checks
-  07_modeling/              Baseline experiments + final test evaluation
+  07_modeling/              Baseline experiments + blocked-month CV section (superseded by xgboost_tuned_model.ipynb)
 docs/                       Documentation suite + detailed logs
-models/                     Saved experiment results and the winner pipeline
+models/                     Saved experiment results, the legacy baseline pipeline, and the deployment XGBoost pipeline
+artifacts/                  Optuna/XGBoost CV outputs and selected hyperparameters
 data/
   raw/                      Original downloaded files
   decoded/                  Decoded tables (CSV)
@@ -145,33 +157,37 @@ already scores **~74%**. The model is therefore framed as a severe-collision
 **risk ranker** and judged with PR-AUC / ROC-AUC plus an operating-point
 trade-off.
 
-Chronological split (no shuffling):
+The final model is the **Optuna-tuned XGBoost** in `src/models_for_kaggle/04_xgboost.py`
+(hyperparameters and results from `src/09_xgboost_kaggle/xgboost_tuned_model.ipynb`). It uses
+**31 report-time features** and is validated with **blocked-month cross-validation**
+over Jan–Oct 2025: five folds, each validating on a different 2-month block and
+training on the other eight months. The preprocessor is refit inside every fold.
+The operating threshold is chosen by **F2** on the out-of-fold predictions, then the
+final pipeline is refit on Jan–Oct and evaluated once on the held-out Nov–Dec months.
 
-| Split | Months | Rows | Severe |
-|---|---|---|---|
-| Train | Jan–Aug 2025 | 66,738 | 26.4% |
-| Validation | Sep–Oct 2025 | 17,194 | 26.1% |
-| Test | Nov–Dec 2025 | 17,593 | 25.7% |
+| Validation / test | Metric | Value |
+|---|---|---|
+| Blocked-month CV (5 folds, Jan–Oct) | Mean PR-AUC | **0.4412** |
+| | Mean ROC-AUC | **0.6883** |
+| | Mean F1 | 0.4512 |
+| Held-out test (Nov–Dec, 17,593 rows) | PR-AUC | **0.4032** (base rate 0.2567 → **1.57× lift**) |
+| | ROC-AUC | **0.6666** |
+| | Recall at t ≈ 0.099 | **0.9380** |
+| | Precision at t ≈ 0.099 | 0.2895 |
+| | F1 at t ≈ 0.099 | 0.4424 |
+| | Accuracy at t ≈ 0.099 | 0.3931 |
+| | Majority-class accuracy | 0.7433 |
 
-Held-out test results (XGBoost, threshold chosen on validation):
+**How to read this:** at the recall-oriented threshold (`0.0992`, selected by F2 on
+out-of-fold CV predictions) the model catches ~94% of severe collisions with ~29%
+precision while flagging ~83% of collisions. Its accuracy (39%) is below the 74%
+majority baseline **by design** — that threshold trades accuracy for recall. Higher
+thresholds trade recall for precision: at `t = 0.30` the model flags ~12% of collisions,
+catches ~23% of severe crashes at ~47% precision, and reaches ~74% accuracy; at
+`t = 0.50` recall is only ~2.6%. Full numbers and the trade-off table are in
+[docs/evaluation.md](docs/evaluation.md), `artifacts/xgboost_cv_results.csv`, and the
+deployment artifact `models/xgboost_severity_pipeline.joblib`.
 
-| Metric | Value |
-|---|---|
-| PR-AUC | **0.402** (base rate 0.257 → **1.57× lift**) |
-| ROC-AUC | **0.669** |
-| Recall at t ≈ 0.22 | **0.774** |
-| Precision at t ≈ 0.22 | 0.327 |
-| F1 at t ≈ 0.22 | 0.459 |
-| Accuracy at t ≈ 0.22 | 0.533 |
-| Majority-class accuracy | 0.743 |
-
-**How to read this:** at the recall-oriented threshold the model catches ~77% of
-severe collisions with ~33% precision. Its accuracy (53%) is below the 74%
-majority baseline **by design** — that threshold trades accuracy for recall. At
-t ≈ 0.30 the model reaches ~51% recall at ~38% precision (accuracy ~66%); at
-t = 0.50 accuracy is ~75% but recall is only ~9%. Full numbers are in
-`models/test_results.csv` and `models/experiment_results.csv`.
-
-> **Do not report "52% accuracy."** Report PR-AUC 0.40 vs 0.26 baseline and the
+> **Do not report "39% accuracy."** Report PR-AUC 0.40 vs 0.26 baseline and the
 > precision/recall operating point instead. Accuracy is a secondary diagnostic,
 > always shown next to the majority baseline.

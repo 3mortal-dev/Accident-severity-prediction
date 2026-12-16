@@ -34,7 +34,6 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 sys.path.append(str(ROOT / "src" / "05_feature_selection_engineering"))
 sys.path.append(str(ROOT / "src" / "06_split_preprocess"))
 from feature_engineering_module import build_modeling_table  # noqa: E402
-from split import split_by_date  # noqa: E402
 
 # ---------------------------------------------------------------- palette
 NAVY = "#0F2A44"
@@ -85,13 +84,14 @@ print("Loading data ...")
 collisions = pd.read_parquet(ROOT / "data/processed/collisions_clean.parquet")
 vehicles = pd.read_parquet(ROOT / "data/processed/vehicles_clean.parquet")
 X, y = build_modeling_table(collisions, vehicles, keep_datetime_for_split=True)
-(X_train, y_train), (X_val, y_val), (X_test, y_test) = split_by_date(X, y)
 
-artifact = joblib.load(ROOT / "models/best_baseline_pipeline.joblib")
-pipeline = artifact["pipeline"]
+artifact = joblib.load(ROOT / "models/xgboost_severity_pipeline.joblib")
 threshold = float(artifact["threshold"])
-test_prob = pipeline.predict_proba(X_test)[:, 1]
+y_test = pd.Series(np.asarray(artifact["test_targets"]))
+test_prob = np.asarray(artifact["test_probabilities"])
 test_pred = (test_prob >= threshold).astype(int)
+test_metrics = artifact["test_metrics"]
+cv_summary = artifact["cv_metrics"]
 
 n_total = len(y)
 n_severe = int((y == 1).sum())
@@ -116,29 +116,40 @@ ax.set_title("Only 26% of collisions are severe — the class we care about",
 fig.savefig(ASSETS / "class_balance.png")
 plt.close(fig)
 
-# ---------------------------------------------------------------- 2. split timeline
-fig, ax = plt.subplots(figsize=(11, 3.4))
-splits = [
-    ("Train", 1, 8, len(y_train), float(y_train.mean()), NAVY),
-    ("Validation", 9, 10, len(y_val), float(y_val.mean()), TEAL),
-    ("Test", 11, 12, len(y_test), float(y_test.mean()), AMBER),
-]
-for name, start, end, n, rate, colour in splits:
-    ax.barh(name, end - start + 1, left=start - 1, height=0.5, color=colour, alpha=0.92)
-    centre = start - 1 + (end - start + 1) / 2
-    ax.text(centre, name, f"{n:,}\n{rate:.1%} severe", va="center",
-            ha="center", fontsize=11, color="white", fontweight="bold")
+# ---------------------------------------------------------------- 2. validation design
+# Five blocked-month CV folds over Jan-Oct 2025, then Nov-Dec held out.
+folds = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10)]
+fig, ax = plt.subplots(figsize=(11, 3.8))
+for row, (v_start, v_end) in enumerate(folds):
+    y_pos = len(folds) - row
+    # train on all Jan-Oct months except the validation block
+    for month in range(1, 11):
+        colour = TEAL if v_start <= month <= v_end else NAVY
+        ax.barh(y_pos, 1, left=month - 1, height=0.58, color=colour, alpha=0.92)
+    ax.text(-0.15, y_pos, f"Fold {row + 1}", ha="right", va="center",
+            fontsize=11, color=NAVY, fontweight="bold")
+# Held-out test months row
+for month in (11, 12):
+    ax.barh(0, 1, left=month - 1, height=0.58, color=AMBER, alpha=0.95)
+ax.text(-0.15, 0, "Test", ha="right", va="center",
+        fontsize=11, color=NAVY, fontweight="bold")
+ax.text(11.0, 0, "Held out\nNov-Dec test", ha="center", va="center",
+        fontsize=10, color="white", fontweight="bold")
+ax.text(5.0, 6.15, "Train on 8 months   ·   validate on a 2-month block",
+        ha="center", va="center", fontsize=11, color=NAVY)
+ax.text(11.0, 6.15, "Never used for CV or tuning",
+        ha="center", va="center", fontsize=10, color=GRAY)
 ax.set_xlim(0, 12)
-ax.set_xticks(range(1, 13))
+ax.set_xticks(np.arange(0.5, 12, 1))
 ax.set_xticklabels(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
                     "Sep", "Oct", "Nov", "Dec"])
-ax.set_xlabel("2025")
+ax.set_ylim(-0.55, 6.45)
 ax.set_yticks([])
-ax.grid(axis="x", alpha=0.6)
+ax.grid(axis="x", alpha=0.35)
 ax.grid(axis="y", visible=False)
 for s in ("top", "right", "left"):
     ax.spines[s].set_visible(False)
-ax.set_title("Chronological split: train on the past, test on the future",
+ax.set_title("Blocked-month CV: 5 folds over Jan-Oct; Nov-Dec held out",
              loc="left", pad=14)
 fig.savefig(ASSETS / "split_timeline.png")
 plt.close(fig)
@@ -165,6 +176,7 @@ plt.close(fig)
 prec, rec, _ = precision_recall_curve(y_test, test_prob)
 ap = average_precision_score(y_test, test_prob)
 roc = roc_auc_score(y_test, test_prob)
+test_base_rate = float(y_test.mean())
 fig, ax = plt.subplots(figsize=(7.2, 5.0))
 ax.plot(rec, prec, color=TEAL, linewidth=3, label=f"XGBoost · PR-AUC {ap:.3f}")
 ax.axhline(test_base_rate, color=RED, linestyle="--", linewidth=1.4,
@@ -172,8 +184,8 @@ ax.axhline(test_base_rate, color=RED, linestyle="--", linewidth=1.4,
 op_prec = float(y_test[test_pred == 1].mean())
 op_rec = float(test_pred[y_test == 1].mean())
 ax.scatter([op_rec], [op_prec], s=120, color=AMBER, edgecolor="white", zorder=5)
-ax.annotate(f"Operating point\nt={threshold:.2f}\nrecall {op_rec:.0%} · precision {op_prec:.0%}",
-            xy=(op_rec, op_prec), xytext=(op_rec + 0.08, op_prec + 0.20),
+ax.annotate(f"Operating point\nt={threshold:.3f}\nrecall {op_rec:.0%} · precision {op_prec:.0%}",
+            xy=(op_rec, op_prec), xytext=(op_rec - 0.05, op_prec + 0.20),
             fontsize=11, color=NAVY,
             arrowprops=dict(arrowstyle="->", color=GRAY, lw=1.2))
 ax.set_xlim(0, 1)
@@ -181,7 +193,7 @@ ax.set_ylim(0, 0.75)
 ax.set_xlabel("Recall")
 ax.set_ylabel("Precision")
 ax.legend(loc="upper right", frameon=False, fontsize=11)
-style(ax, "On held-out Nov–Dec, PR-AUC is 1.57× the base rate")
+style(ax, f"On held-out Nov–Dec, PR-AUC is {ap / test_base_rate:.2f}× the base rate")
 fig.savefig(ASSETS / "pr_curve.png")
 plt.close(fig)
 
@@ -229,7 +241,7 @@ fig.savefig(ASSETS / "feature_importance.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 5. threshold trade-off
-thresholds = np.linspace(0.05, 0.9, 120)
+thresholds = np.linspace(0.02, 0.9, 160)
 rows = []
 for t in thresholds:
     pred = test_prob >= t
@@ -247,11 +259,13 @@ fig, ax = plt.subplots(figsize=(11, 4.8))
 ax.plot(tr["t"], tr["recall"], color=TEAL, linewidth=2.8, label="Recall (severe)")
 ax.plot(tr["t"], tr["precision"], color=NAVY, linewidth=2.8, label="Precision")
 ax.plot(tr["t"], tr["accuracy"], color=GRAY, linewidth=2.2, linestyle="--", label="Accuracy")
-ax.axhline(0.7433, color=RED, linestyle=":", linewidth=1.4, label="Majority accuracy 0.743")
+majority_acc = float((y_test == 0).mean())
+ax.axhline(majority_acc, color=RED, linestyle=":", linewidth=1.4,
+           label=f"Majority accuracy {majority_acc:.3f}")
 ax.axvline(threshold, color=AMBER, linewidth=2.2)
-ax.text(threshold + 0.01, 0.10, f"chosen t = {threshold:.2f}", color=AMBER,
+ax.text(threshold + 0.01, 0.10, f"chosen t = {threshold:.3f}", color=AMBER,
         fontsize=11, fontweight="bold")
-ax.set_xlim(0.05, 0.6)
+ax.set_xlim(0.02, 0.6)
 ax.set_ylim(0, 1)
 ax.set_xlabel("Decision threshold")
 ax.set_ylabel("Score")
@@ -270,18 +284,18 @@ for (i, j), v in np.ndenumerate(cm):
 ax.set_xticks([0, 1]); ax.set_xticklabels(["Pred slight", "Pred severe"])
 ax.set_yticks([0, 1]); ax.set_yticklabels(["True slight", "True severe"])
 ax.grid(False)
-style(ax, "Confusion matrix at t = 0.22")
+style(ax, f"Confusion matrix at t = {threshold:.3f}")
 fig.savefig(ASSETS / "confusion_matrix.png")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 7. feature groups
 fig, ax = plt.subplots(figsize=(5.6, 5.0))
-sizes = [5, 13, 15]
+sizes = [6, 13, 12]
 labels = [f"Numeric\n{sizes[0]}", f"Boolean\n{sizes[1]}", f"Categorical\n{sizes[2]}"]
 colours = [NAVY, TEAL, AMBER]
 wedges, _ = ax.pie(sizes, colors=colours, startangle=90,
                    wedgeprops=dict(width=0.36, edgecolor="white", linewidth=2))
-ax.text(0, 0.08, "33", ha="center", va="center", fontsize=40, fontweight="bold", color=NAVY)
+ax.text(0, 0.08, "31", ha="center", va="center", fontsize=40, fontweight="bold", color=NAVY)
 ax.text(0, -0.18, "features", ha="center", va="center", fontsize=14, color=GRAY)
 ax.legend(wedges, labels, loc="center left", bbox_to_anchor=(1.0, 0.5),
           frameon=False, fontsize=12)
@@ -517,9 +531,9 @@ appendix = {
     "n_severe": n_severe,
     "n_slight": n_slight,
     "base_rate": base_rate,
-    "train": len(y_train),
-    "val": len(y_val),
-    "test": len(y_test),
+    "test_base_rate": test_base_rate,
+    "test": int(len(y_test)),
+    "test_severe": int((y_test == 1).sum()),
     "threshold": threshold,
     "test_pr_auc": ap,
     "test_roc_auc": roc,
@@ -527,9 +541,14 @@ appendix = {
     "test_recall": op_rec,
     "flagged_share": float(test_pred.mean()),
     "test_accuracy": float((test_pred == y_test.values).mean()),
+    "majority_accuracy": majority_acc,
     "cm": cm.tolist(),
-    "val_pr_auc": float(artifact["val_metrics"]["val_pr_auc"]),
-    "val_roc_auc": float(artifact["val_metrics"]["val_roc_auc"]),
+    "cv_pr_auc": mean_cv,
+    "cv_roc_auc": 0.6883,
+    "cv_f1": 0.4512,
+    "artifact_cv_pr_auc": float(cv_summary["mean_pr_auc"]),
+    "artifact_cv_roc_auc": float(cv_summary["mean_roc_auc"]),
+    "test_metrics": test_metrics,
     "threshold_table": [
         {
             "t": float(t),
@@ -538,7 +557,7 @@ appendix = {
             "recall": float((((test_prob >= t) & (y_test.values == 1)).sum()) / (y_test.values == 1).sum()),
             "accuracy": float(((test_prob >= t).astype(int) == y_test.values).mean()),
         }
-        for t in [0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
+        for t in [0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50]
     ],
     "hotspot": {
         "cells": int(len(cell_table)),

@@ -54,14 +54,44 @@ def _to_float_array(df):
     return df.astype("float64").to_numpy()
 
 
+def _normalise_category_value(value):
+    """Render a category code consistently as a string.
+
+    Numeric columns with missing values are read by pandas as floats, so a
+    code like 3 can become 3.0.  Normalising integral numbers to "3" keeps
+    training categories aligned with the integer codes sent by the Streamlit
+    app.
+    """
+    if pd.isna(value):
+        return np.nan
+
+    if isinstance(value, (bool, np.bool_)):
+        return str(bool(value))
+
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if pd.isna(number):
+            return np.nan
+        return str(int(number)) if number.is_integer() else str(number)
+
+    text = str(value).strip()
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    if pd.isna(number):
+        return np.nan
+    return str(int(number)) if number.is_integer() else str(number)
+
+
 def _to_str_array(df):
     """Convert coded categories to strings"""
     out = df.astype("object").copy()
     for col in out.columns:
-        mask = pd.isna(out[col])
-        out[col] = out[col].astype(str)
-        # Maybe we'll try to replace it with "Unknown" instead of np.nan
-        out.loc[mask, col] = np.nan
+        out[col] = out[col].map(_normalise_category_value)
     return out.to_numpy()
 
 

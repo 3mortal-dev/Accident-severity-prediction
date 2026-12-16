@@ -22,26 +22,26 @@ source .venv/bin/activate        # Linux/macOS
 
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+python -m pip install -r requirements-ml.txt
 ```
 
-### Known dependency gap
-
-`requirements.txt` does not currently list three packages that the modelling notebook
-imports:
+`requirements-ml.txt` lists the modelling packages that are not in the notebook base
+`requirements.txt`: `xgboost`, `lightgbm`, `imbalanced-learn`, `optuna`, and their
+data-science dependencies. At the snapshot the key versions were:
 
 | Package | Version used at the snapshot |
 |---|---|
 | `xgboost` | 3.4.1 |
 | `lightgbm` | 4.7.0 |
 | `imbalanced-learn` | 0.14.2 |
-
-Until they are added to `requirements.txt`, install them explicitly:
-
-```bash
-python -m pip install xgboost lightgbm imbalanced-learn
-```
+| `scikit-learn` | 1.9.1 (worktree environment) / 1.10.0 (local notebook run) |
+| `pandas` | 3.1.1 |
+| `numpy` | 2.5.4 |
 
 `pyarrow` is required to read/write parquet and is already listed.
+
+The Streamlit deployment app has its own pinned requirements in
+`src/07_deployment/requirements.txt` (`xgboost==3.4.1`, streamlit, etc.).
 
 ## 2. Download and prepare the raw data
 
@@ -76,15 +76,15 @@ python src/03_cleaning/clean_casualties.py
 Expected outputs:
 
 ```text
-data/processed/collisions_clean.parquet   101,525 × 75
-data/processed/vehicles_clean.parquet     183,948 × 55
-data/processed/casualties_clean.parquet   127,883 × 23
+data/processed/collisions_clean.parquet   101,525 x 75
+data/processed/vehicles_clean.parquet     183,948 x 55
+data/processed/casualties_clean.parquet   127,883 x 23
 ```
 
 Each script prints its replacement report and a final shape. The collisions and vehicles
 scripts also verify their outputs by reloading the parquet.
 
-## 4. Decode the tables (optional for modelling)
+## 4. Decode the tables (needed by the model scripts)
 
 ```bash
 python src/02_decoding/decode_collisions.py
@@ -96,7 +96,8 @@ These produce `data/decoded/*_decoded.csv` with readable `<column>_label` column
 read the clean parquet, so run step 3 first (the scripts will run cleaning automatically
 if the parquet is missing).
 
-The modelling path does **not** need the decoded CSVs.
+The baseline notebook (step 5) reads the processed parquet tables directly. The final
+model scripts in `src/models_for_kaggle/` read the decoded CSVs in `data/decoded/`.
 
 ## 5. Run the notebooks
 
@@ -121,25 +122,40 @@ Run the notebooks in this order:
 | 9 | `notebooks/04_eda/eda_road_environment.ipynb` | Road and environment (Task 3) |
 | 10 | `notebooks/04_eda/eda_vehicles_people.ipynb` | Vehicles and people (Task 4) |
 | 11 | `notebooks/06_split_preprocess/04_preprocess_check.ipynb` | Split and preprocessor sanity checks |
-| 12 | `notebooks/07_modeling/01_base_line_modeling.ipynb` | Experiments + final test evaluation |
+| 12 | `notebooks/07_modeling/01_base_line_modeling.ipynb` | Baseline experiments + blocked-month CV section (superseded for final results) |
 
-The Task 2–4 notebooks were merged to `main` through PRs #34, #30/#36, and #33. If you
+The Task 2-4 notebooks were merged to `main` through PRs #34, #30/#36, and #33. If you
 are on an older feature branch, switch to `main` or fetch those PRs first.
 
-The modelling notebook is the only one that writes `models/`.
+The authoritative final training run is the Kaggle notebook
+`src/09_xgboost_kaggle/xgboost_tuned_model.ipynb` (GPU XGBoost + Optuna, 31 features,
+blocked-month CV). Its reproducible CPU counterpart is
+`src/models_for_kaggle/04_xgboost.py` (step 6).
 
-## 6. Regenerate the model artifacts
+## 6. Regenerate the final model artifacts
 
-Running `notebooks/07_modeling/01_base_line_modeling.ipynb` end to end writes:
+Run the deployment model script from the repository root:
+
+```bash
+python src/models_for_kaggle/04_xgboost.py
+```
+
+It runs 5-fold blocked-month CV over Jan-Oct, selects the threshold by F2 on the
+out-of-fold predictions, refits on Jan-Oct, evaluates Nov-Dec once, and writes:
 
 | Artifact | Tracked? | Contents |
 |---|---|---|
-| `models/experiment_results.csv` | No | One row per experiment with validation metrics |
-| `models/test_results.csv` | No | The final test row |
-| `models/best_baseline_pipeline.joblib` | Yes | Dict with `model_name`, `pipeline`, `threshold`, `feature_columns`, `val_metrics`, `test_metrics` |
+| `models/xgboost_severity_pipeline.joblib` | No (generated) | Deployment artifact: `model_name`, `pipeline`, `feature_columns`, `threshold`, `cv_metrics`, `test_metrics`, `test_targets`, `test_probabilities` |
+| `src/07_deployment/artifacts/xgboost_model.joblib` | No (generated) | Identical copy used by the Streamlit app |
+| `artifacts/xgboost_cv_results.csv` | No | Per-fold CV metrics |
+| `artifacts/xgboost_cv_summary.json` | No | Mean CV metrics |
+| `artifacts/best_xgboost_params.json` | No | Optuna Trial 24 parameters and objective |
+| `artifacts/all_features.json` | No | The 31 selected feature names |
 
-The CSVs are ignored by `.gitignore` (`*.csv`). The joblib is tracked so the trained
-baseline can be loaded without re-running the notebook.
+The baseline notebook writes `models/best_baseline_pipeline.joblib`,
+`models/experiment_results.csv`, and `models/test_results.csv`. Those belong to the
+earlier chronological-split baseline study; `best_baseline_pipeline.joblib` is kept only
+as a legacy fallback in the app.
 
 ### Loading the saved pipeline
 
@@ -149,7 +165,7 @@ import joblib
 
 sys.path.append("src/06_split_preprocess")   # the joblib references the preprocess module
 
-artifact = joblib.load("models/best_baseline_pipeline.joblib")
+artifact = joblib.load("models/xgboost_severity_pipeline.joblib")
 pipeline = artifact["pipeline"]
 threshold = artifact["threshold"]
 features = artifact["feature_columns"]
@@ -158,8 +174,10 @@ probs = pipeline.predict_proba(X[features])[:, 1]
 pred = (probs >= threshold).astype(int)
 ```
 
-You must pass a DataFrame with exactly the columns in `artifact["feature_columns"]`, in
-any order (scikit-learn selects by name).
+You must pass a DataFrame with exactly the 31 columns in
+`artifact["feature_columns"]`, in any order (scikit-learn selects by name). Category
+codes should be integer-like values or strings (`3` / `"3"`); `preprocess.py`
+normalises float-like strings such as `"3.0"` to `"3"`.
 
 ## 7. Verify the result
 
@@ -171,15 +189,20 @@ After a clean run, check:
 | Vehicles rows | 183,948 |
 | Casualties rows | 127,883 |
 | Severe share (all collisions) | 26.2% |
-| Train rows | 66,738 |
-| Validation rows | 17,194 |
-| Test rows | 17,593 |
-| Validation PR-AUC (XGBoost) | ≈ 0.4292 |
-| Test PR-AUC (XGBoost) | ≈ 0.4020 |
-| Test ROC-AUC | ≈ 0.6687 |
+| Test rows (Nov-Dec) | 17,593 |
+| Test severe share | 25.7% |
+| Mean CV PR-AUC (notebook, 5 folds) | 0.4412 |
+| Mean CV ROC-AUC (notebook, 5 folds) | 0.6883 |
+| Mean CV F1 (notebook, 5 folds) | 0.4512 |
+| CPU artifact CV PR-AUC | ≈ 0.4398 |
+| Deployment threshold | 0.0992 |
+| Test PR-AUC | ≈ 0.4032 |
+| Test ROC-AUC | ≈ 0.6666 |
+| Test recall / precision at threshold | ≈ 0.9380 / 0.2895 |
+| Test F1 / accuracy | ≈ 0.4424 / 0.3931 |
 
 Small differences in the last decimal place can occur across library versions and
-hardware.
+CPU/GPU hardware.
 
 ## Troubleshooting
 
@@ -223,23 +246,34 @@ python src/03_cleaning/clean_collisions.py
 `src/04_eda/drop_columns.py` edits the decoded CSVs in place and its backup code is
 commented out. Re-run the matching `decode_*.py` script to regenerate them.
 
-### The notebook is slow
+### The baseline notebook is slow
 
-The modelling notebook fits 12 experiments, including SMOTE variants. On a laptop it can
-take several minutes. The tree models use `n_jobs=-1`.
+The baseline notebook fits 12 experiments, including SMOTE variants. On a laptop it can
+take several minutes. The tree models use `n_jobs=-1`. The final model script
+`src/models_for_kaggle/04_xgboost.py` is faster but still fits five CV folds plus the
+final pipeline with 1,500 trees per fold.
 
 ### `models/*.csv` is missing
 
-The CSVs are ignored by Git. Run the modelling notebook to regenerate them. The tracked
-joblib is enough to score data without re-running the experiments.
+The experiment CSVs are ignored by Git. Run the baseline notebook to regenerate
+`models/experiment_results.csv` and `models/test_results.csv`, or run
+`src/models_for_kaggle/04_xgboost.py` to regenerate the CV artifacts under `artifacts/`
+and the deployment artifact.
+
+### Streamlit app cannot find the artifact
+
+Run `python src/models_for_kaggle/04_xgboost.py` to generate
+`models/xgboost_severity_pipeline.joblib` and
+`src/07_deployment/artifacts/xgboost_model.joblib`. If the XGBoost artifact is missing,
+the app falls back to the legacy baseline pipeline.
 
 ## What is intentionally not committed
 
-- `data/raw/`, `data/decoded/`, `data/processed/` — large data files.
-- `models/*.csv` — experiment outputs that can be regenerated.
-- `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, `.ipynb.nvim/` — local environment
+- `data/raw/`, `data/decoded/`, `data/processed/` - large data files.
+- Generated model artifacts and experiment CSVs - they can be regenerated.
+- `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, `.ipynb.nvim/` - local environment
   and editor files.
-- `mlruns/`, `*.db`, `*.parquet` — experiment tracking and data artifacts.
+- `mlruns/`, `*.db`, `*.parquet` - experiment tracking and data artifacts.
 
 The repository is reproducible from the download scripts plus the tracked code and
 notebooks.

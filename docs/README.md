@@ -31,8 +31,8 @@ pull requests, and issues that prove each decision.
 | [data_pipeline.md](data_pipeline.md) | Download → clean → decode → EDA → feature engineering → split/preprocess, with row counts and invariants |
 | [eda_summary.md](eda_summary.md) | Data-quality and missingness findings, target/time/road/vehicle findings, links to the full EDA log |
 | [features_and_leakage.md](features_and_leakage.md) | Engineered features, drop rules, leakage audit, the strict column guard, the sin/cos experiment |
-| [modeling.md](modeling.md) | Chronological split, preprocessors, model families, hyperparameters, threshold selection, artifacts |
-| [evaluation.md](evaluation.md) | Metric definitions, validation and test results, threshold trade-off, reporting guidance, caveats |
+| [modeling.md](modeling.md) | Chronological split, blocked-month CV, preprocessors, Optuna-tuned XGBoost, F2 threshold selection, artifacts |
+| [evaluation.md](evaluation.md) | Metric definitions, blocked-month CV and test results, threshold trade-off, reporting guidance, caveats |
 | [contributions.md](contributions.md) | Evidence-based contribution record from commits, PRs, reviews, issues, and the cleaning/EDA logs |
 | [reproducibility.md](reproducibility.md) | Environment, exact run order, regeneration of artifacts, known pitfalls |
 | [roadmap.md](roadmap.md) | Completed phases, implemented-but-unchecked phases, open issues, remaining work |
@@ -65,6 +65,8 @@ documents link to them instead of copying them.
 | **Recall** | Of the truly severe collisions, the share that were flagged |
 | **Leakage** | A feature that contains information about the target that would not be available at prediction time |
 | **Chronological split** | Train on earlier months, validate on the next months, test on the latest months |
+| **Blocked-month CV** | Five folds over Jan-Oct 2025; each fold holds out a different 2-month block and trains on the other 8 months |
+| **F2 score** | Recall-weighted harmonic mean of precision and recall; used to choose the operating threshold |
 | **Hotspot** | A spatial cell or area with a high concentration of collisions |
 
 ## Conventions used in these documents
@@ -87,8 +89,8 @@ When you change a decision:
 1. Update the relevant detailed record (`cleaning_log.md`, `EDA_log.md`, or the leakage
    audit) first.
 2. Update the summary document that links to it.
-3. If the change affects the model, regenerate `models/experiment_results.csv` and
-   `models/test_results.csv` and update [modeling.md](modeling.md) and
-   [evaluation.md](evaluation.md).
+3. If the change affects the model, regenerate the final model artifacts with
+   `python src/models_for_kaggle/04_xgboost.py` and update [modeling.md](modeling.md)
+   and [evaluation.md](evaluation.md).
 4. If the change adds a contributor or a PR, add a row to
    [contributions.md](contributions.md).
